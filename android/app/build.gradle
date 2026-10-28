@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ewrmobile.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.ewrmobile.app'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        // A fixed key kept in the repo so every build (local or CI) can install over the previous one.
+        release {
+            storeFile file('ewr-release.jks')
+            storePassword 'ewrmobile'
+            keyAlias 'ewr'
+            keyPassword 'ewrmobile'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    // The game itself is the web app in ../../www, packaged as the APK's assets.
+    sourceSets {
+        main.assets.srcDirs = ['../../www']
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
