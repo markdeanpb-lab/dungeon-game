@@ -1,0 +1,240 @@
+// St Albans — a living town. Orchestrator.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { World, ukLocal } from './world.js';
+import { U, Environment, Precip } from './env.js';
+import { Landcover, buildTerrain, buildOuterland } from './terrain.js';
+import { Network } from './network.js';
+import { RoadBuilder, RailBuilder, buildWater } from './roads.js';
+import { Buildings } from './buildings.js';
+import { CameraRig } from './camera.js';
+import { Landmarks } from './landmarks.js';
+import { Vegetation } from './vegetation.js';
+import { Weather } from './weather.js';
+import { Traffic } from './traffic.js';
+import { Transit } from './transit.js';
+import { Sim } from './sim.js';
+import { AgentRenderer } from './agents.js';
+import { Props } from './props.js';
+import { UI } from './ui.js';
+import { Audio } from './audio.js';
+import { nextFrame, clamp } from './util.js';
+
+const Q = new URLSearchParams(location.search);
+
+export class App {
+  constructor() {
+    this.status = document.getElementById('load-status');
+    this.bar = document.getElementById('load-bar');
+    this.modules = [];
+  }
+  step(msg, frac) { const t = performance.now(); console.log('[step] ' + msg + ' +' + Math.round(t - (this._t || t)) + 'ms'); this._t = t; if (this.status) this.status.textContent = msg; if (this.bar) this.bar.style.width = (frac * 100).toFixed(0) + '%'; return nextFrame(); }
+
+  async init() {
+    await this.step('Reading the map of St Albans…', 0.02);
+    const world = this.world = new World(window.SA_DATA);
+    const canvas = document.getElementById('view');
+    const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', logarithmicDepthBuffer: false });
+    this.quality = Q.get('q') || (matchMedia('(max-width: 700px)').matches ? 'low' : 'high');
+    renderer.setPixelRatio(Math.min(devicePixelRatio, this.quality === 'high' ? 2 : 1.25));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const scene = this.scene = new THREE.Scene();
+    const camera = this.camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.6, 14000);
+    this.rig = new CameraRig(camera, canvas, world);
+
+    // building light data texture
+    const NB = world.D.buildings.length; const BW = 256, BH = Math.ceil(NB / BW);
+    this.bdata = new Uint8Array(BW * BH * 4);
+    this.btex = new THREE.DataTexture(this.bdata, BW, BH, THREE.RGBAFormat, THREE.UnsignedByteType);
+    this.btex.needsUpdate = true;
+    U.uBData.value = this.btex; U.uBDataW.value = BW;
+
+    this.env = new Environment(renderer, scene, world);
+    this.env.setShadowQuality(this.quality === 'high' ? 'high' : this.quality === 'low' ? 'low' : 'med');
+
+    await this.step('Laying the network of streets…', 0.1);
+    const net = this.net = new Network(world);
+    this.rails = new RailBuilder(world);
+    const roadB = this.roadB = new RoadBuilder(world, net, this.rails);
+    const roads = net.edges.map((e) => ({ pts: e.pts, width: e.width, car: e.car, pave: e.pave, hw: e.rank, hwName: e.hw, unpaved: e.unpaved }));
+
+    await this.step('Painting fields, gardens and parks…', 0.18);
+    const lc = this.landcover = new Landcover(world);
+    const bl = this.buildings = new Buildings(world, lc);
+    lc.paint(roads, bl.list.map((b) => ({ pts: b.pts, kind: b.cat })));
+
+    await this.step('Raising the terrain of the Ver valley…', 0.3);
+    this.terrain = buildTerrain(world, lc.tex, lc.maskTex, this.quality === 'low' ? 2 : 1);
+    scene.add(this.terrain);
+    scene.add(buildOuterland(world));
+
+    await this.step('Tarmac, kerbs and York stone…', 0.38);
+    roadB.build();
+    for (const m of roadB.meshes()) scene.add(m);
+    for (const m of this.rails.build(scene)) scene.add(m);
+    const water = this.water = buildWater(world);
+    scene.add(water.mesh);
+
+    await this.step(`Building ${bl.list.length.toLocaleString()} houses, shops and pubs…`, 0.5);
+    this.buildingMeshes = bl.build((b) => b.cat === 'cathedral' || b.cat === 'clocktower');
+    for (const m of this.buildingMeshes) scene.add(m);
+    this.landmarks = new Landmarks(world, bl);
+    this.landmarkMeshes = this.landmarks.build(bl.mat);
+    for (const m of this.landmarkMeshes) scene.add(m);
+
+    await this.step('Planting oaks, limes, yews and willows…', 0.62);
+    this.veg = new Vegetation(world, lc, net, bl, water);
+    const nTrees = this.veg.place();
+    this.veg.build(scene);
+    console.log('[trees] ' + nTrees);
+
+    for (const mod of this.modules) { await this.step(mod.label, mod.frac); await mod.init(this); }
+
+    this.precip = new Precip(scene);
+
+    // time & weather
+    const now = Date.now();
+    this.simMs = Q.get('date') ? Date.parse(Q.get('date')) : now;
+    if (Q.get('h')) { const L0 = ukLocal(this.simMs); this.simMs = L0.dayStartUtc + parseFloat(Q.get('h')) * 3600e3; }
+    this.wx = new Weather(this.simMs);
+    if (Q.get('wx')) this.wx.force(Q.get('wx'));
+    this.weather = this.wx.state;
+
+    await this.step('Timetabling Thameslink, the Abbey Line and the buses…', 0.72);
+    this.traffic = new Traffic(this);
+    this.transit = new Transit(this);
+    await this.step('Waking up 30,000 people…', 0.8);
+    this.sim = new Sim(this);
+    const warm = 8 * 60e3;
+    this.simMs -= warm;
+    this.sim.init(this.simMs);
+    this.agents = new AgentRenderer(this);
+    this.props = new Props(this); this.props.build();
+    await this.step('Getting the town moving…', 0.9);
+    // warm start: run the last few minutes so streets are already busy
+    for (let k = 0; k < warm / 1000; k++) { this.simStep(1, k % 30 === 0); if (k % 60 === 0) await nextFrame(); }
+
+    // post-processing
+    const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : 4 });
+    this.composer = new EffectComposer(renderer, rt);
+    this.composer.setPixelRatio(renderer.getPixelRatio());
+    this.composer.addPass(new RenderPass(scene, camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.4, 0.5, 0.92);
+    this.composer.addPass(this.bloom);
+    this.grade = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uVig: { value: 0.35 }, uTint: { value: new THREE.Vector3(1, 1, 1) } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig; uniform vec3 uTint; varying vec2 vUv;
+        void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = vUv - 0.5; float v = 1.0 - dot(d, d) * uVig * 1.6;
+          c.rgb *= v * uTint; gl_FragColor = c; }`,
+    });
+    this.composer.addPass(this.grade);
+    this.composer.addPass(new OutputPass());
+
+    addEventListener('resize', () => this.resize());
+    this.clock = new THREE.Clock();
+    this.realT = 0;
+    this.speed = parseFloat(Q.get('speed') || '1');
+    this.paused = false;
+    const cam0 = { x: -260, z: 90 };
+    this.rig.target.set(cam0.x, world.heightAt(cam0.x, cam0.z), cam0.z);
+    this.rig.goal.target.copy(this.rig.target);
+    if (Q.get('cam')) {
+      const [x, z, d, yaw, pitch] = Q.get('cam').split(',').map(Number);
+      this.rig.flyTo(x, z, d, yaw, pitch); this.rig.target.copy(this.rig.goal.target); this.rig.dist = d; this.rig.yaw = yaw; this.rig.pitch = pitch;
+    }
+    this.audio = new Audio(this);
+    this.ui = new UI(this);
+    await this.step('Opening the town…', 1);
+    document.getElementById('loader')?.classList.add('done');
+    this.loop();
+  }
+
+  jumpToMs(ms) {
+    const warm = 3 * 60e3;
+    this.simMs = ms - warm;
+    this.sim.reset(this.simMs);
+    this.transit.day = -1; this.transit.trains = [];
+    for (let k = 0; k < warm / 1000; k++) this.simStep(1);
+  }
+  setQuality(q) {
+    this.quality = q;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : q === 'med' ? 1.5 : 1));
+    this.env.setShadowQuality(q === 'high' ? 'high' : q === 'med' ? 'med' : 'low');
+    this.resize();
+  }
+  resize() {
+    this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
+    this.renderer.setSize(innerWidth, innerHeight); this.composer.setSize(innerWidth, innerHeight);
+  }
+
+  loop() {
+    const frame = () => {
+      requestAnimationFrame(frame);
+      const dt = Math.min(0.1, this.clock.getDelta());
+      this.realT += dt;
+      const dtSim = this.paused ? 0 : dt * this.speed;
+      this.tick(dt, dtSim);
+    };
+    frame();
+  }
+
+  // advance the simulation by dtSim seconds (sub-stepped)
+  simStep(dtSim, slow = true) {
+    if (dtSim <= 0) return;
+    const n = Math.min(24, Math.ceil(dtSim / 0.5));
+    const h = dtSim / n;
+    for (let i = 0; i < n; i++) {
+      this.simMs += h * 1000;
+      const L = this.local = ukLocal(this.simMs);
+      this.traffic.step(h);
+      this.sim.update(h, this.simMs, L);
+    }
+    const L = this.local;
+    this.transit.update(this.simMs, L);
+    this.wx.update(dtSim / 60, this.simMs / 60e3, L, this.env.sunAlt ?? 10);
+    if (!this._lotT || this.simMs - this._lotT > 60e3) { this._lotT = this.simMs; this.traffic.updateLots(L); }
+  }
+
+  season(L) {
+    const d = L.doy;
+    const leafOut = Math.min(1, Math.max(0, (d - 100) / 35));
+    const fall = Math.min(1, Math.max(0, (d - 288) / 44));
+    U.uLeaf.value = Math.max(0.02, leafOut - fall * 0.98);
+    U.uAutumn.value = Math.min(1, Math.max(0, (d - 265) / 45)) * (d < 340 ? 1 : 1);
+    U.uXmas.value = (L.mo === 10 && L.d >= 13) || L.mo === 11 || (L.mo === 0 && L.d <= 6) ? 1 : 0;
+  }
+
+  tick(dt, dtSim) {
+    U.uTime.value = this.realT;
+    this.simStep(dtSim);
+    const L = this.local = ukLocal(this.simMs);
+    U.uSimMin.value = L.minOfDay;
+    this.season(L);
+    const ws = this.wx.state;
+    this.weather = ws;
+    U.uWet.value = this.wx.wet; U.uRain.value = ws.rain; U.uFrost.value = this.wx.frost; U.uSnow.value = this.wx.snowCover;
+    U.uWind.value.set(Math.cos(ws.windDir) * ws.wind, Math.sin(ws.windDir) * ws.wind);
+    this.agents.update(dt);
+    this.props.update(dt, this);
+    this.ui?.update(dt);
+    this.audio?.update(dt);
+    for (const m of this.modules) if (m.update) m.update(dt, this);
+    this.rig.update(dt);
+    this.veg.update(this.camera);
+    this.landmarks.update(L.minOfDay);
+    this.env.update(this.simMs, this.weather, this.rig.target, this.rig.dist, this.realT);
+    this.renderer.toneMappingExposure = this.env.exposure;
+    this.bloom.strength = 0.15 + this.env.state.night * 0.35;
+    this.bloom.threshold = 0.95 - this.env.state.night * 0.1;
+    this.precip.update(this.camera, this.realT, this.weather, this.env.state.night);
+    this.composer.render();
+  }
+}
