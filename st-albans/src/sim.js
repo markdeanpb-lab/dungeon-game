@@ -445,6 +445,7 @@ export class Sim {
     return this.walkTo(P, from, tnode, target, arrive, to === 'park' ? it.park : null);
   }
   leave(P) {
+    if (P.wander) { P.wander = null; if (P.agent && P.agent.alive && P.agent.P === P) P.agent.alive = false; }
     if (P.at && P.at !== P.home) P.at.occ = Math.max(0, (P.at.occ || 0) - 1);
     P.loc = 'transit'; P.at = null;
   }
@@ -452,8 +453,32 @@ export class Sim {
     P.loc = b ? (b === P.home ? 'home' : 'place') : 'place';
     P.at = b || { cx: P.dest?.cx ?? P.home.cx, cz: P.dest?.cz ?? P.home.cz, outdoor: true, cat: 'outdoor' };
     if (b && b !== P.home) b.occ = (b.occ || 0) + 1;
+    const dog = P.dog;
     P.mode = null; P.agent = null; P.dog = false;
+    if (!b && P.dest && (P.dest.market || P.dest.park)) this.wanderPed(P, P.dest.market ? this.marketNodes : P.dest.park.nodes, P.at.cx, P.at.cz, dog);
     this.nextItem(P, this.now);
+  }
+  // linger at the market or stroll round the park until the next thing in the day
+  wanderPed(P, nodes, x, z, dog) {
+    const start = this.net.footNode(x, z); if (!start || !nodes.length) return;
+    const pick = (fromI) => {
+      for (let k = 0; k < 6; k++) {
+        const t = nodes[Math.floor(this.R() * nodes.length)]; if (t.i === fromI) continue;
+        const p = this.net.footPath(fromI, t.i); if (p && p.length && p.length < 60) return { p, t };
+      }
+      return null;
+    };
+    let cur = pick(start.i); if (!cur) return;
+    const token = {}; P.wander = token;
+    const a = this.spawnPed(P, cur.p, { cx: x, cz: z }, null);
+    if (!a) return;
+    a.dog = !!dog; a.speed *= 0.75;
+    const again = () => {
+      if (P.wander !== token || P.loc !== 'place') return;
+      const nx = pick(cur.t.i); if (!nx) return;
+      cur = nx; a.alive = true; a.path = nx.p; a.pi = 0; a.s = 0; a.state = 'idle'; a.wait = 6 + this.R() * (P.dest?.market ? 70 : 20); P.agent = a;
+    };
+    a.done = again;
   }
 
   walkTo(P, from, tnode, target, done, park) {
@@ -703,7 +728,7 @@ export class Sim {
     a.side = this.R() < 0.5 ? 1 : -1; a.lat = 0.6 + this.R() * 0.8;
     a.x = from.cx; a.z = from.cz; a.y = this.world.heightAt(a.x, a.z); a.yaw = 0; a.phase = this.R() * 10; a.wait = 0;
     a.umbrella = this.app.wx.cur.rain > 0.15 && this.R() < 0.75 ? 1 : 0;
-    a.dog = false; a.ghostPerson = null; a.alive = true; a.stand = false; a.fade = 0;
+    a.dog = false; a.ghostPerson = null; a.alive = true; a.stand = false; a.fade = 0; a.ghost = false;
     if (P) P.agent = a;
     this.peds.push(a);
     return a;
@@ -737,6 +762,7 @@ export class Sim {
     for (const a of this.peds) {
       if (!a.alive) continue;
       if (a.state === 'stand') continue;
+      if (a.state === 'idle') { a.wait -= dt; if (a.wait > 0) continue; a.state = 'walk'; }
       if (a.state === 'wait') {
         const N = a.waitNode;
         if (tr.pedWalk(N) || (a.wait += dt) > 75) { a.state = 'walk'; a.wait = 0; } else continue;
@@ -800,8 +826,26 @@ export class Sim {
       const van = this.R() < 0.16, lorry = !van && this.R() < 0.03;
       this.traffic.spawn({ path, body: lorry ? BODY.lorry : van ? BODY.van : this.R() < 0.3 ? BODY.suv : this.R() < 0.5 ? BODY.saloon : BODY.hatch, colour: van ? (this.R() < 0.7 ? '#e9e9e6' : this.traffic.carColour()) : undefined, label: lorry ? 'HGV passing through' : van ? 'Delivery van' : 'Through traffic', kind: 'through', ghost: true });
     }
-    // pub smokers / people chatting outside pubs at night
-    // (handled in render by occupancy-driven ghost standers)
+    // visitors & day-trippers in the town centre (St Albans draws shoppers from all over Herts)
+    this._amb = (this._amb || 0) + dtSim; if (this._amb < 1) return; this._amb = 0;
+    if (!this.centreNodes) {
+      this.centreNodes = this.net.nodes.filter((n) => n.fadj.length && this.net.footComp[n.i] === this.net.mainFoot && Math.hypot(n.x - 120, n.z + 60) < 520);
+      const R = this.R; this.attract = []; for (let i = 0; i < 40 && this.centreNodes.length; i++) this.attract.push(this.centreNodes[Math.floor(R() * this.centreNodes.length)]);
+      for (const n of this.marketNodes) this.attract.push(n);
+    }
+    const sat = L.dow === 6, sun = L.dow === 0, mkt = (L.dow === 3 || sat) && h > 8 && h < 16.5;
+    let target = (sun ? 120 : sat ? 380 : 170) * Math.exp(-((h - 13) ** 2) / 9) + (mkt ? 220 : 0);
+    if ((L.dow === 5 || sat) && h > 18.5 && h < 23.5) target += 160;
+    if (h < 7 || h > 23.8) target = 0;
+    target *= 1 - this.app.wx.cur.rain * 0.5;
+    this.ghostCount = this.peds.reduce((n, a) => n + (a.alive && !a.P && a.ghost ? 1 : 0), 0);
+    let k = 0;
+    while (this.ghostCount < target && k++ < 4 && this.attract.length) {
+      const s = this.centreNodes[Math.floor(this.R() * this.centreNodes.length)];
+      const t = this.attract[Math.floor(this.R() * this.attract.length)];
+      const path = this.net.footPath(s.i, t.i);
+      if (path && path.length) { const a = this.spawnPed(null, path, { cx: s.x, cz: s.z }, null); if (a) { a.ghost = true; if (mkt && this.R() < 0.4) a.speed *= 0.8; } this.ghostCount++; }
+    }
   }
 
   // ------------------------------------------------------------------ occupancy, lights, statistics

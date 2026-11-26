@@ -253,10 +253,13 @@ export class RoadBuilder {
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPp = (modelMatrix * vec4(transformed,1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vPuv; varying vec3 vWPp; uniform float uWet; uniform float uSnow; ${GLSL_NOISE}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
+        float slabs = step(length(vWPp.xz), 750.0);
         vec2 g = vec2(vPuv.x / 0.6, vPuv.y / 0.6);
         float j = min(abs(fract(g.x) - 0.5), abs(fract(g.y) - 0.5));
-        vec3 c = vec3(0.30, 0.295, 0.285) * (0.88 + 0.22 * h21(floor(g))) * (0.85 + 0.25 * fbm2(vWPp.xz * 0.4));
-        c *= mix(0.72, 1.0, smoothstep(0.45, 0.48, 0.5 - j));
+        vec3 slab = vec3(0.3, 0.285, 0.26) * (0.88 + 0.2 * h21(floor(g))) * (0.85 + 0.25 * fbm2(vWPp.xz * 0.4));
+        slab *= mix(0.75, 1.0, smoothstep(0.45, 0.48, 0.5 - j));
+        vec3 tarmac = vec3(0.115, 0.115, 0.118) * (0.8 + 0.3 * fbm2(vWPp.xz * 0.5)) * (0.9 + 0.2 * vnoise(vWPp.xz * 8.0));
+        vec3 c = mix(tarmac, slab, slabs);
         c *= 1.0 - uWet * 0.3;
         c = mix(c, vec3(0.93, 0.95, 0.98), uSnow);
         diffuseColor.rgb = c;

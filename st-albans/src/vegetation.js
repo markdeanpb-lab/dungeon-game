@@ -34,7 +34,7 @@ function makeTemplate(sp, seed) {
   const up = new THREE.Vector3(0, 1, 0);
   const branch = (p, dir, len, r, depth) => {
     const end = p.clone().addScaledVector(dir, len);
-    wood.push(cyl(r, r * 0.62, p, end, depth < 2 ? 6 : 4));
+    wood.push(cyl(r, r * 0.6, p, end, depth < 2 ? 7 : 4));
     if (depth >= sp.depth) { blobs.push([end, len * (sp.form === 'weep' ? 1.1 : 0.9)]); return; }
     const n = depth === 0 ? (sp.form === 'slender' ? 4 : 3 + R.int(0, 2)) : 2 + R.int(0, 1);
     for (let i = 0; i < n; i++) {
@@ -46,7 +46,7 @@ function makeTemplate(sp, seed) {
       const nd = dir.clone().applyAxisAngle(ax, ang).normalize();
       if (sp.form !== 'weep') nd.y = Math.max(nd.y, depth > 1 ? -0.1 : 0.15);
       nd.normalize();
-      branch(s, nd, len * (0.62 + R() * 0.15), r * 0.58, depth + 1);
+      branch(s, nd, len * (0.62 + R() * 0.15), r * 0.55, depth + 1);
     }
   };
   if (sp.form === 'column' || sp.form === 'cone') {
@@ -59,7 +59,7 @@ function makeTemplate(sp, seed) {
       blobs.push([new THREE.Vector3((R() - 0.5) * 0.04, y, (R() - 0.5) * 0.04), rr]);
     }
   } else {
-    branch(new THREE.Vector3(0, 0, 0), up.clone(), trunkH + 0.1, 0.035, 0);
+    branch(new THREE.Vector3(0, 0, 0), up.clone(), trunkH + 0.1, 0.022, 0);
     // extra crown filling
     const cr = blobs.length;
     for (let i = 0; i < cr / 2; i++) { const b = blobs[R.int(0, cr - 1)]; blobs.push([b[0].clone().lerp(new THREE.Vector3(0, b[0].y * 0.9, 0), 0.35), b[1] * 0.9]); }
@@ -112,9 +112,9 @@ function canopyMaterial(far) {
       float ever = step(0.5, fract(vTree.z * 0.5) * 2.0);
       int sp = int(floor(vTree.z / 2.0 + 0.01));
       float leaf = ever > 0.5 ? 1.0 : clamp(uLeaf + (vTree.y - 0.5) * 0.35, 0.0, 1.0);
-      float n = vnoise(vWPt.xz * 2.7 + vWPt.y * 1.9) * 0.6 + vnoise(vWPt.xz * 7.0 - vWPt.y * 5.0) * 0.4;
+      float n = vnoise(vWPt.xz * 2.7 + vWPt.y * 1.9) * 0.45 + vnoise(vWPt.xz * 7.0 - vWPt.y * 5.0) * 0.3 + vnoise(vWPt.xz * 9.0 + vWPt.y * 8.0) * 0.25;
       float twig = ${far ? '0.52' : '0.16'};
-      float cover = max(leaf * (ever > 0.5 ? 1.05 : 0.95), twig);
+      float cover = max(leaf * (ever > 0.5 ? 0.86 : 0.95), twig);
       if (n > cover + 0.06) discard;
       float isLeaf = step(n, leaf * 0.95) + ever;`);
   };
@@ -127,7 +127,7 @@ function canopyMaterial(far) {
       vec3 lc = uLeafC[sp];
       float aut = ever > 0.5 ? 0.0 : clamp(uAutumn + (vTree.x - 0.5) * 0.5, 0.0, 1.0);
       lc = mix(lc, uAutC[sp] * (0.8 + 0.4 * vTree.x), aut);
-      lc *= 0.75 + 0.45 * vnoise(vWPt.xz * 5.0 + vWPt.y * 3.0);
+      lc *= 0.7 + 0.5 * vnoise(vWPt.xz * 5.0 + vWPt.y * 3.0) * (0.75 + 0.25 * vnoise(vWPt.xz * 11.0 + vWPt.y * 9.0));
       vec3 tc = mix(vec3(0.22, 0.19, 0.17), uBarkC[sp], 0.5) * (0.85 + 0.3 * n);
       vec3 cc = isLeaf > 0.5 ? lc : tc;
       // inner crown darkening
@@ -147,7 +147,7 @@ function canopyMaterial(far) {
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float ever = step(0.5, fract(vTree.z * 0.5) * 2.0);
       float leaf = ever > 0.5 ? 1.0 : clamp(uLeaf + (vTree.y - 0.5) * 0.35, 0.0, 1.0);
-      float n = vnoise(vWPt.xz * 2.7 + vWPt.y * 1.9) * 0.6 + vnoise(vWPt.xz * 7.0 - vWPt.y * 5.0) * 0.4;
+      float n = vnoise(vWPt.xz * 2.7 + vWPt.y * 1.9) * 0.45 + vnoise(vWPt.xz * 7.0 - vWPt.y * 5.0) * 0.3 + vnoise(vWPt.xz * 9.0 + vWPt.y * 8.0) * 0.25;
       if (n > max(leaf, ${far ? '0.3' : '0.1'}) + 0.06) discard;`);
   });
   return { m, depth };

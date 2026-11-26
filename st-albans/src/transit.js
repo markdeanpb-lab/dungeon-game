@@ -222,7 +222,10 @@ export class Transit {
       stops.sort((a, b) => a.g - b.g);
       const ded = []; for (const s of stops) if (!ded.length || s.g - ded[ded.length - 1].g > 40) ded.push(s);
       let col = '#2ca6a4'; for (const [re, c] of BUS_COL) if (re.test(r.op + ' ' + r.name)) { col = c; break; }
-      const dest = (r.name.split(/→|=>|->/)[1] || r.name).replace(/^Bus\s*\d+:\s*/, '').trim();
+      let dest = r.name.replace(/^Bus\s*\w+:\s*/, '');
+      if (/→|=>|->/.test(dest)) dest = dest.split(/→|=>|->/).pop();
+      else if (/ to /.test(dest)) dest = dest.split(/ to /).pop();
+      dest = dest.replace(/\(.*?\)/g, '').replace(/Bus Station|Central Bus Station/, '').trim();
       this.busLines.push({ ref: String(r.ref).replace(/^Bus\s*/, ''), name: r.name, op: r.op, path: best, stops: ded, col, dest, next: 0, dd: /724|302|301|300/.test(r.ref) ? 0.5 : 0.25, len: cum[cum.length - 1] });
     }
   }

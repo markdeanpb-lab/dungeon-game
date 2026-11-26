@@ -222,10 +222,12 @@ export class UI {
     const W = innerWidth, H = innerHeight;
     let shown = 0;
     const rects = [];
+    const camH = cam.position.y - app.world.heightAt(cam.position.x, cam.position.z);
     for (let i = 0; i < this.labels.length; i++) {
       const l = this.labels[i], el = this.labelEls[i];
       const d = Math.hypot(l.x - cam.position.x, l.z - cam.position.z, l.y - cam.position.y);
-      if (!this.labelsOn || d > l.max || shown > 60) { el.hidden = true; continue; }
+      const lim = camH < 60 ? Math.min(l.max, l.k === 'land' ? 260 : 140) : l.max;
+      if (!this.labelsOn || d > lim || shown > 60) { el.hidden = true; continue; }
       v.set(l.x, l.y, l.z).project(cam);
       if (v.z > 1 || v.x < -1.1 || v.x > 1.1 || v.y < -1.1 || v.y > 1.1) { el.hidden = true; continue; }
       const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
@@ -234,7 +236,7 @@ export class UI {
       rects.push([x, y, w]);
       el.hidden = false; shown++;
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
-      el.style.opacity = clamp(1.4 - d / l.max, 0, 1).toFixed(2);
+      el.style.opacity = clamp(1.4 - d / lim, 0, 1).toFixed(2);
     }
   }
 

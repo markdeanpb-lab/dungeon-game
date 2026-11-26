@@ -110,7 +110,7 @@ export class App {
     await this.step('Timetabling Thameslink, the Abbey Line and the buses…', 0.72);
     this.traffic = new Traffic(this);
     this.transit = new Transit(this);
-    await this.step('Waking up 30,000 people…', 0.8);
+    await this.step('Waking up the people of St Albans…', 0.8);
     this.sim = new Sim(this);
     const warm = 8 * 60e3;
     this.simMs -= warm;
