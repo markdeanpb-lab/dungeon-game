@@ -36,8 +36,8 @@ function merge(list) {
 function personGeo() {
   // facing +x; height 1.75; parts: 0 coat, 1 legs, 2 skin, 3 hair, 4 shoes
   return merge([
-    boxG(0.24, 0.62, 0.42, 0, 1.17, 0, 0),             // torso (coat)
-    boxG(0.26, 0.2, 0.44, 0, 0.88, 0, 0),              // coat hem
+    (() => { const g = cylG(0.2, 0.17, 0.66, 0, 1.17, 0, 0, 0, 7); g.scale(0.62, 1, 1.05); return g; })(), // torso (coat), tapering
+    (() => { const g = cylG(0.23, 0.21, 0.24, 0, 0.88, 0, 0, 0, 7); g.scale(0.62, 1, 1.0); return g; })(),  // coat hem
     boxG(0.13, 0.82, 0.15, 0, 0.42, -0.1, 1, 1),       // left leg
     boxG(0.13, 0.82, 0.15, 0, 0.42, 0.1, 1, 2),        // right leg
     boxG(0.22, 0.07, 0.13, 0.04, 0.035, -0.1, 4, 1),   // shoes
@@ -47,9 +47,8 @@ function personGeo() {
     boxG(0.09, 0.09, 0.09, 0, 0.84, -0.27, 2, 3),      // hands
     boxG(0.09, 0.09, 0.09, 0, 0.84, 0.27, 2, 4),
     boxG(0.08, 0.08, 0.1, 0, 1.52, 0, 2),              // neck
-    boxG(0.22, 0.24, 0.2, 0.01, 1.66, 0, 2),           // head
-    boxG(0.2, 0.08, 0.22, -0.02, 1.79, 0, 3),          // hair top
-    boxG(0.06, 0.16, 0.21, -0.1, 1.7, 0, 3),           // hair back
+    (() => { const g = new THREE.IcosahedronGeometry(0.115, 1); g.scale(1, 1.12, 0.92); g.translate(0.01, 1.66, 0); const n = g.attributes.position.count; g.setAttribute('part', new THREE.Float32BufferAttribute(new Array(n).fill(2), 1)); g.setAttribute('limb', new THREE.Float32BufferAttribute(new Array(n).fill(0), 1)); return g; })(), // head
+    (() => { const g = new THREE.IcosahedronGeometry(0.12, 1); g.scale(1, 0.7, 0.98); g.translate(-0.015, 1.735, 0); const n = g.attributes.position.count; g.setAttribute('part', new THREE.Float32BufferAttribute(new Array(n).fill(3), 1)); g.setAttribute('limb', new THREE.Float32BufferAttribute(new Array(n).fill(0), 1)); return g; })(), // hair
   ]);
 }
 function dogGeo() {
@@ -66,6 +65,16 @@ function umbrellaGeo() {
   return merge([c.index ? c : c, cylG(0.012, 0.012, 0.85, 0, 1.6, 0, 4)]);
 }
 
+function extrudeG(pts, depth, part) {
+  const sh = new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])));
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 1 });
+  g.translate(0, 0, -depth / 2);
+  g.deleteAttribute('uv');
+  const n = g.attributes.position.count;
+  g.setAttribute('part', new THREE.Float32BufferAttribute(new Array(n).fill(part), 1));
+  g.setAttribute('limb', new THREE.Float32BufferAttribute(new Array(n).fill(0), 1));
+  return g;
+}
 function carGeo(body) {
   // facing +x. parts: 0 paint, 1 glass, 2 black trim/tyres, 3 headlight, 4 taillight, 5 chrome/sign, 6 bus window band
   const L = { [BODY.hatch]: 4.1, [BODY.saloon]: 4.75, [BODY.suv]: 4.6, [BODY.van]: 5.3, [BODY.taxi]: 4.7, [BODY.lorry]: 11.5 }[body] || 4.2;
@@ -81,11 +90,16 @@ function carGeo(body) {
     g.push(boxG(L - 2.6, 2.9, W + 0.1, -1.2, 2.05, 0, 0));               // box trailer (paint)
     g.push(boxG(L, 0.4, W * 0.9, 0, 0.55, 0, 2));
   } else {
-    g.push(boxG(L, hb - 0.3, W, 0, 0.3 + (hb - 0.3) / 2 + 0.05, 0, 0));    // lower body
-    g.push(boxG(cl, ch, W * 0.86, cx, hb + ch / 2, 0, 1));              // cabin glass
-    g.push(boxG(cl * 0.9, 0.05, W * 0.84, cx, hb + ch + 0.02, 0, 0));    // roof
-    g.push(boxG(0.06, ch * 0.9, W * 0.12, cx - cl / 2 + 0.05, hb + ch / 2, W * 0.4, 0));
-    g.push(boxG(0.06, ch * 0.9, W * 0.12, cx - cl / 2 + 0.05, hb + ch / 2, -W * 0.4, 0));
+    // side profile of the lower body: bonnet slopes, rounded-ish nose and tail
+    const h0 = 0.32, nose = body === BODY.van ? 0.25 : 0.42;
+    g.push(extrudeG([[-L / 2, h0], [L / 2 - 0.12, h0], [L / 2, h0 + 0.18], [L / 2, hb - 0.12], [L / 2 - nose, hb], [-L / 2 + 0.25, hb + (body === BODY.saloon ? 0.05 : 0)], [-L / 2, hb - 0.2]], W, 0));
+    // glasshouse with raked A and C pillars
+    const xf = cx + cl / 2, xr = cx - cl / 2;
+    const rakeF = body === BODY.van ? 0.35 : body === BODY.suv ? 0.55 : 0.75, rakeR = body === BODY.hatch || body === BODY.van || body === BODY.suv ? 0.12 : 0.6;
+    g.push(extrudeG([[xr, hb], [xf, hb], [xf - rakeF, hb + ch], [xr + rakeR, hb + ch]], W * 0.86, 1));
+    g.push(extrudeG([[xr + rakeR - 0.02, hb + ch], [xf - rakeF + 0.02, hb + ch], [xf - rakeF - 0.05, hb + ch + 0.06], [xr + rakeR + 0.05, hb + ch + 0.06]], W * 0.84, 0));
+    g.push(boxG(0.08, ch * 0.92, W * 0.1, cx + 0.05, hb + ch / 2, W * 0.43, 0)); // B pillars
+    g.push(boxG(0.08, ch * 0.92, W * 0.1, cx + 0.05, hb + ch / 2, -W * 0.43, 0));
     g.push(boxG(0.06, 0.12, W * 0.24, L / 2 + 0.01, hb - 0.15, W * 0.33, 3));   // headlights
     g.push(boxG(0.06, 0.12, W * 0.24, L / 2 + 0.01, hb - 0.15, -W * 0.33, 3));
     g.push(boxG(0.06, 0.12, W * 0.2, -L / 2 - 0.01, hb - 0.1, W * 0.36, 4));    // tail lights

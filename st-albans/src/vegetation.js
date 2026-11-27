@@ -118,7 +118,7 @@ function canopyMaterial(far) {
       float n = vnoise(vWPt.xz * 2.7 + vWPt.y * 1.9) * 0.45 + vnoise(vWPt.xz * 7.0 - vWPt.y * 5.0) * 0.3 + vnoise(vWPt.xz * 9.0 + vWPt.y * 8.0) * 0.25;
       float leafOn = ever > 0.5 ? 1.0 : step(fract(vBlob * 7.13 + vTree.x * 3.7${far ? ' + floor(vWPt.y * 0.7) * 0.37' : ''}), leaf);
       float isLeaf = 0.0;
-      if (leafOn > 0.5) { if (n > (ever > 0.5 ? 0.6 : 0.64)) discard; isLeaf = 1.0; }
+      if (leafOn > 0.5) { if (n > (ever > 0.5 ? 0.6 : ${far ? '0.6' : '0.5'})) discard; isLeaf = 1.0; }
       else { ${far ? "if (n > 0.5) discard;" : 'discard;'} }`);
   };
   patch(m, (sh) => {
@@ -131,7 +131,7 @@ function canopyMaterial(far) {
       float aut = ever > 0.5 ? 0.0 : clamp(uAutumn + (vTree.x - 0.5) * 0.5, 0.0, 1.0);
       lc = mix(lc, uAutC[sp] * (0.8 + 0.4 * vTree.x), aut);
       lc *= 0.7 + 0.5 * vnoise(vWPt.xz * 5.0 + vWPt.y * 3.0) * (0.75 + 0.25 * vnoise(vWPt.xz * 11.0 + vWPt.y * 9.0));
-      vec3 tc = mix(vec3(0.22, 0.19, 0.17), uBarkC[sp], 0.5) * (0.85 + 0.3 * n);
+      vec3 tc = mix(vec3(0.15, 0.125, 0.12), uBarkC[sp], 0.18) * (0.8 + 0.35 * n);
       vec3 cc = isLeaf > 0.5 ? lc : tc;
       // inner crown darkening
       cc *= 0.55 + 0.55 * clamp(vLP.y * 1.2, 0.0, 1.0);
@@ -152,7 +152,7 @@ function canopyMaterial(far) {
       float leaf = ever > 0.5 ? 1.0 : clamp(uLeaf + (vTree.y - 0.5) * 0.35, 0.0, 1.0);
       float n = vnoise(vWPt.xz * 2.7 + vWPt.y * 1.9) * 0.45 + vnoise(vWPt.xz * 7.0 - vWPt.y * 5.0) * 0.3 + vnoise(vWPt.xz * 9.0 + vWPt.y * 8.0) * 0.25;
       float leafOn = ever > 0.5 ? 1.0 : step(fract(vBlob * 7.13 + vTree.x * 3.7${far ? ' + floor(vWPt.y * 0.7) * 0.37' : ''}), leaf);
-      if (leafOn > 0.5) { if (n > 0.62) discard; } else { ${far ? 'if (n > 0.38) discard;' : 'discard;'} }`);
+      if (leafOn > 0.5) { if (n > ${far ? '0.6' : '0.5'}) discard; } else { ${far ? 'if (n > 0.38) discard;' : 'discard;'} }`);
   });
   return { m, depth };
 }

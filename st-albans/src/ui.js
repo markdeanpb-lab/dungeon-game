@@ -40,7 +40,7 @@ export class UI {
       <section class="panel timebar" id="timebar">
         <button class="tb" id="pp" aria-label="Pause">❚❚</button>
         <div class="speeds" role="group" aria-label="Simulation speed">
-          ${[1, 10, 60, 300, 1200].map((s) => `<button class="sp" data-s="${s}">${s === 1 ? 'Real time' : s + '×'}</button>`).join('')}
+          ${[1, 10, 60, 300, 1200].map((s) => `<button class="sp" data-s="${s}">${s === 1 ? (innerWidth < 760 ? '1×' : 'Real time') : s + '×'}</button>`).join('')}
         </div>
         <button class="tb" id="dprev" aria-label="Previous day">‹</button>
         <input id="tslider" type="range" min="0" max="1439" step="1" aria-label="Time of day">
@@ -72,8 +72,12 @@ export class UI {
     $('#dnext').onclick = () => this.shiftDay(1);
     $('#nowb').onclick = () => { app.jumpToMs(Date.now()); };
     root.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => this.tab(b.dataset.t));
-    $('#collapse').onclick = () => { $('#side').classList.toggle('min'); };
+    const syncCol = () => { const m = $('#side').classList.contains('min'); $('#collapse').textContent = m ? 'Town stats' : '–'; $('#collapse').setAttribute('aria-label', m ? 'Show panel' : 'Hide panel'); };
+    $('#collapse').onclick = () => { $('#side').classList.toggle('min'); syncCol(); };
+    this.syncCol = syncCol;
     this.syncSpeed();
+    if (innerWidth < 760) $('#side').classList.add('min');
+    this.syncCol();
     this.buildPlaces();
     this.buildWeather();
     this.buildView();
