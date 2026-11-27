@@ -28,21 +28,48 @@ import { nextFrame, clamp } from './util.js';
 const Q = new URLSearchParams(location.search);
 
 window.__U = U;
+
+// quality profiles: memory/GPU budgets
+export const PROFILES = {
+  low: { maxPx: 1.3e6, dpr: 1, msaa: 0, lcSize: 2048, terrainStep: 2, treeThin: 0.5, nearTrees: 700, pop: 0.45, treeCache: 700 },
+  med: { maxPx: 2.4e6, dpr: 1.25, msaa: 2, lcSize: 4096, terrainStep: 1, treeThin: 0.15, nearTrees: 1300, pop: 0.8, treeCache: 1600 },
+  high: { maxPx: 3.7e6, dpr: 1.75, msaa: 4, lcSize: 4096, terrainStep: 1, treeThin: 0, nearTrees: 1800, pop: 1, treeCache: 2600 },
+};
+// keep the drawing buffer within a pixel budget (MSAA HDR targets get big fast on Retina screens)
+function budgetDpr(P) { return Math.max(0.5, Math.min(devicePixelRatio || 1, P.dpr, Math.sqrt(P.maxPx / Math.max(1, innerWidth * innerHeight)))); }
+function pickQuality(renderer) {
+  const h = (location.hash || '').replace('#', '');
+  let q = Q.get('q') || (PROFILES[h] ? h : null);
+  let stored = null, crashed = false;
+  try { stored = localStorage.getItem('sa-quality'); crashed = !!localStorage.getItem('sa-loading'); } catch (e) { /* ignore */ }
+  if (!q && stored && PROFILES[stored]) q = stored;
+  const mobile = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+  const small = matchMedia('(max-width: 760px)').matches;
+  const mem = navigator.deviceMemory || 0;
+  const maxTex = renderer.capabilities.maxTextureSize;
+  if (!q) q = mobile || small || (mem && mem <= 4) || maxTex < 8192 ? 'low' : mem >= 8 ? 'high' : 'med';
+  // the last attempt never finished loading (likely ran out of memory): step down
+  if (crashed && !Q.get('q')) q = q === 'high' ? 'med' : 'low';
+  try { localStorage.setItem('sa-loading', '1'); } catch (e) { /* ignore */ }
+  return q;
+}
 export class App {
   constructor() {
     this.status = document.getElementById('load-status');
     this.bar = document.getElementById('load-bar');
     this.modules = [];
   }
-  step(msg, frac) { const t = performance.now(); console.log('[step] ' + msg + ' +' + Math.round(t - (this._t || t)) + 'ms'); this._t = t; if (this.status) this.status.textContent = msg; if (this.bar) this.bar.style.width = (frac * 100).toFixed(0) + '%'; return nextFrame(); }
+  step(msg, frac) { const t = performance.now(); console.log('[step] ' + msg + ' +' + Math.round(t - (this._t || t)) + 'ms heap ' + Math.round((performance.memory?.usedJSHeapSize || 0) / 1e6) + 'MB'); this._t = t; if (this.status) this.status.textContent = msg; if (this.bar) this.bar.style.width = (frac * 100).toFixed(0) + '%'; return nextFrame(); }
 
   async init() {
     await this.step('Reading the map of St Albans…', 0.02);
     const world = this.world = new World(window.SA_DATA);
     const canvas = document.getElementById('view');
     const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', logarithmicDepthBuffer: false });
-    this.quality = Q.get('q') || (matchMedia('(max-width: 700px)').matches ? 'low' : 'high');
-    renderer.setPixelRatio(Math.min(devicePixelRatio, this.quality === 'high' ? 2 : 1.25));
+    this.quality = pickQuality(renderer);
+    const P = this.profile = PROFILES[this.quality];
+    console.log('[quality] ' + this.quality);
+    renderer.setPixelRatio(budgetDpr(P));
     renderer.setSize(innerWidth, innerHeight);
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1;
@@ -59,7 +86,7 @@ export class App {
     U.uBData.value = this.btex; U.uBDataW.value = BW;
 
     this.env = new Environment(renderer, scene, world);
-    this.env.setShadowQuality(this.quality === 'high' ? 'high' : this.quality === 'low' ? 'low' : 'med');
+    this.env.setShadowQuality(this.quality);
 
     await this.step('Laying the network of streets…', 0.1);
     const net = this.net = new Network(world);
@@ -68,12 +95,12 @@ export class App {
     const roads = net.edges.map((e) => ({ pts: e.pts, width: e.width, car: e.car, pave: e.pave, hw: e.rank, hwName: e.hw, unpaved: e.unpaved }));
 
     await this.step('Painting fields, gardens and parks…', 0.18);
-    const lc = this.landcover = new Landcover(world);
+    const lc = this.landcover = new Landcover(world, P.lcSize);
     const bl = this.buildings = new Buildings(world, lc);
     lc.paint(roads, bl.list.map((b) => ({ pts: b.pts, kind: b.cat })));
 
     await this.step('Raising the terrain of the Ver valley…', 0.3);
-    this.terrain = buildTerrain(world, lc.tex, lc.maskTex, this.quality === 'low' ? 2 : 1);
+    this.terrain = buildTerrain(world, lc.tex, lc.maskTex, P.terrainStep);
     scene.add(this.terrain);
     scene.add(buildOuterland(world));
 
@@ -94,6 +121,7 @@ export class App {
 
     await this.step('Planting oaks, limes, yews and willows…', 0.62);
     this.veg = new Vegetation(world, lc, net, bl, water);
+    this.veg.thin = P.treeThin; this.veg.nearCap = P.nearTrees;
     this.veg.frontage = roadB.frontage;
     const nTrees = this.veg.place();
     this.veg.build(scene);
@@ -116,6 +144,8 @@ export class App {
     this.transit = new Transit(this);
     await this.step('Waking up the people of St Albans…', 0.8);
     this.sim = new Sim(this);
+    this.sim.popScale = P.pop;
+    this.net.footCap = P.treeCache;
     const warm = 8 * 60e3;
     this.simMs -= warm;
     this.sim.init(this.simMs);
@@ -127,7 +157,10 @@ export class App {
     for (let k = 0; k < warm / 1000; k++) { this.simStep(1, k % 30 === 0); if (k % 60 === 0) await nextFrame(); }
 
     // post-processing
-    const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : 4 });
+    const ext = renderer.extensions;
+    const hdr = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
+    this.bloomRes = this.quality === 'low' ? 0.5 : 1;
+    const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: innerWidth * innerHeight * budgetDpr(P) ** 2 > 2.6e6 ? Math.min(P.msaa, 2) : P.msaa });
     this.composer = new EffectComposer(renderer, rt);
     this.composer.setPixelRatio(renderer.getPixelRatio());
     this.composer.addPass(new RenderPass(scene, camera));
@@ -165,6 +198,19 @@ export class App {
     this.ui = new UI(this);
     await this.step('Opening the town…', 1);
     document.getElementById('loader')?.classList.add('done');
+    // static geometry: drop the CPU-side copies once they are on the GPU
+    const STATIC = new Set(['buildings', 'landmarks', 'terrain', 'outer', 'road', 'pave', 'path', 'kerb', 'parapet', 'hedges', 'walls', 'gardenwalls', 'water']);
+    const free = function () { this.array = null; };
+    scene.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !STATIC.has(o.name)) return;
+      const g = o.geometry; for (const k in g.attributes) g.attributes[k].onUpload(free); if (g.index) g.index.onUpload(free);
+    });
+    for (const b of bl.list) { if (b.style) b.style.r = null; b.party = null; }
+    try { localStorage.removeItem('sa-loading'); } catch (e) { /* ignore */ }
+    // release the raw map data and big 2D canvases now that everything is on the GPU
+    world.D = { meta: world.D.meta, enums: world.D.enums, strings: world.D.strings };
+    window.SA_DATA = null;
+    requestAnimationFrame(() => requestAnimationFrame(() => { for (const c of [lc.canvas, lc.mask]) { c.width = 1; c.height = 1; } }));
     { const L = ukLocal(this.simMs); setTimeout(() => this.ui.toast('St Albans', `${DOW[L.dow]} ${L.d} ${MONTH[L.mo]} · ${String(L.h).padStart(2, '0')}:${String(L.mi).padStart(2, '0')}`), 900); }
     this.loop();
   }
@@ -178,12 +224,14 @@ export class App {
   }
   setQuality(q) {
     this.quality = q;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : q === 'med' ? 1.5 : 1));
-    this.env.setShadowQuality(q === 'high' ? 'high' : q === 'med' ? 'med' : 'low');
+    this.profile = PROFILES[q]; this.renderer.setPixelRatio(budgetDpr(this.profile));
+    this.env.setShadowQuality(q);
+    try { localStorage.setItem('sa-quality', q); } catch (e) { /* ignore */ }
     this.resize();
   }
   resize() {
     this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(budgetDpr(this.profile)); this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.renderer.setSize(innerWidth, innerHeight); this.composer.setSize(innerWidth, innerHeight);
   }
 

@@ -1,7 +1,7 @@
 // Procedural buildings from real OSM footprints.
 import * as THREE from 'three';
 import { U, patch, GLSL_NOISE } from './env.js';
-import { decodePts, obb, polyArea, polyCentroid, hash01, rng, Grid, pointInPoly, clamp } from './util.js';
+import { decodePts, obb, polyArea, polyCentroid, hash01, rng, Grid, pointInPoly, clamp, GArr } from './util.js';
 
 // wall material ids
 export const M = { brick: 1, render: 2, flint: 3, timber: 4, stone: 5, glass: 6, concrete: 7, pebbledash: 8, tilehung: 9, darkbrick: 10 };
@@ -27,21 +27,23 @@ const PAL = {
 const col = (hex) => new THREE.Color(hex);
 
 export class Buf {
-  constructor() { this.p = []; this.n = []; this.uv = []; this.b = []; this.c = []; this.k = []; this.col = []; this.i = []; this.v = 0; }
+  constructor() { this.p = new GArr(); this.n = new GArr(); this.uv = new GArr(); this.b = new GArr(); this.c = new GArr(); this.col = new GArr(); this.i = new GArr(Uint32Array); this.v = 0; }
   v4(x, y, z, nx, ny, nz, u, v, B, C, K) {
-    this.p.push(x, y, z); this.n.push(nx, ny, nz); this.uv.push(u, v);
-    this.b.push(B[0], B[1], B[2], B[3]); this.c.push(C[0], C[1], C[2], C[3]); this.col.push(K.r, K.g, K.b);
+    this.p.p3(x, y, z); this.n.p3(nx, ny, nz); this.uv.p2(u, v);
+    this.b.p4(B[0], B[1], B[2], B[3]); this.c.p4(C[0], C[1], C[2], C[3]); this.col.p3(K.r, K.g, K.b);
     return this.v++;
   }
   build() {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('aB', new THREE.Float32BufferAttribute(this.b, 4));
-    g.setAttribute('aC', new THREE.Float32BufferAttribute(this.c, 4));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setIndex(this.v > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
+    g.setAttribute('position', new THREE.BufferAttribute(this.p.out(), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.n.out(), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.uv.out(), 2));
+    g.setAttribute('aB', new THREE.BufferAttribute(this.b.out(), 4));
+    g.setAttribute('aC', new THREE.BufferAttribute(this.c.out(), 4));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col.out(), 3));
+    const ii = this.i.out();
+    g.setIndex(new THREE.BufferAttribute(this.v > 65535 ? ii : Uint16Array.from(ii), 1));
+    this.p = this.n = this.uv = this.b = this.c = this.col = this.i = null;
     g.computeBoundingSphere(); g.computeBoundingBox();
     return g;
   }
@@ -49,7 +51,7 @@ export class Buf {
 
 // triangle with desired outward hint (flip if needed)
 export function triOut(buf, ia, ib, ic, hx, hy, hz) {
-  const P = buf.p;
+  const P = buf.p.a;
   const ax = P[ia * 3], ay = P[ia * 3 + 1], az = P[ia * 3 + 2];
   const ux = P[ib * 3] - ax, uy = P[ib * 3 + 1] - ay, uz = P[ib * 3 + 2] - az;
   const vx = P[ic * 3] - ax, vy = P[ic * 3 + 1] - ay, vz = P[ic * 3 + 2] - az;

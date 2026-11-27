@@ -13,9 +13,9 @@ export const LC_COL = {
 const VEG = new Set(['grass', 'park', 'wood', 'scrub', 'farmland', 'meadow', 'residential', 'cemetery', 'allotments', 'pitch', 'school', 'garden', 'golf', 'religious', 'wetland']);
 
 export class Landcover {
-  constructor(world) {
+  constructor(world, size = 4096) {
     this.world = world;
-    const W = 4096;
+    const W = size;
     this.W = W; this.H = Math.round(W * (world.maxZ - world.minZ) / (world.maxX - world.minX));
     this.sx = W / (world.maxX - world.minX); this.sz = this.H / (world.maxZ - world.minZ);
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = this.H;

@@ -241,7 +241,7 @@ export class Environment {
 
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(4096, 4096);
+    this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.6;
     this.sun.shadow.camera.near = 10; this.sun.shadow.camera.far = 3000;
@@ -260,6 +260,7 @@ export class Environment {
 
   setShadowQuality(q) {
     const s = q === 'high' ? 4096 : q === 'med' ? 2048 : 1024;
+    this.renderer.shadowMap.type = q === 'low' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.sun.castShadow = q !== 'off';
     if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     this.sun.shadow.mapSize.set(s, s);

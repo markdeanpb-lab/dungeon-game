@@ -193,8 +193,10 @@ export class Vegetation {
       const i = (pz * mw + px) * 4; return md[i + 1] < 100 && md[i + 2] < 100;
     };
     const near = new Grid(6);
+    const thin = this.thin || 0;
     const add = (x, z, sp, minGap = 3.5) => {
       if (!w.inBounds(x, z, 5)) return;
+      if (thin && R() < thin) return;
       for (const t of near.query(x, z, minGap)) if ((t.x - x) ** 2 + (t.z - z) ** 2 < minGap * minGap) return;
       const S = SPECIES[sp]; const k = R();
       const t = { x, z, y: w.heightAt(x, z) - 0.2, sp, h: S.h[0] + (S.h[1] - S.h[0]) * k, seed: R() };
@@ -275,7 +277,7 @@ export class Vegetation {
       const ft = farTemplate(SPECIES[s]);
       const grp = { sp: s, list, near: [], far: null };
       for (let k = 0; k < tmplN; k++) {
-        const cap = Math.min(list.length, 1800);
+        const cap = Math.min(list.length, this.nearCap || 1800);
         const wood = new THREE.InstancedMesh(templ[k].wood, bark, cap);
         const leaf = new THREE.InstancedMesh(templ[k].leaf, leafMat.m, cap);
         leaf.customDepthMaterial = leafMat.depth;

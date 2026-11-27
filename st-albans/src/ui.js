@@ -257,10 +257,12 @@ export class UI {
     for (const v of app.traffic.vehicles) if (!v.done) consider({ type: 'veh', v }, v.x, v.y + 1, v.z, v.body >= BODY.bus && v.body <= BODY.dd ? 4 : 2.4);
     for (const t of app.transit.trains) if (!t.hidden) for (const p of t.pos) if (p) consider({ type: 'train', t }, p.x, p.y + 2, p.z, 9);
     if (!best) {
-      const hits = ray.intersectObjects(app.buildingMeshes.concat(app.landmarkMeshes || []), false);
-      if (hits.length) {
-        const h = hits[0]; const id = h.object.geometry.attributes.aB.getX(h.face.a);
-        best = { type: 'bld', b: app.buildings.list[Math.round(id)] };
+      // march the ray through building footprints (cheap, no CPU copy of the meshes needed)
+      for (let t = 1; t < 3500; t += t < 300 ? 0.75 : 2.5) {
+        const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
+        const b = app.buildings.at(x, z);
+        if (b && y >= (b.base ?? -1e9) && y <= (b.top ?? 0) + (b.cat === 'cathedral' ? 30 : b.cat === 'clocktower' || b.cat === 'church' ? 12 : 5)) { best = { type: 'bld', b }; break; }
+        if (y < app.world.heightAt(x, z) - 1) break;
       }
     }
     if (!best) return this.closeInsp();

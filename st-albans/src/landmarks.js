@@ -112,6 +112,7 @@ export class Landmarks {
   cathedral(buf, b) {
     const ob = obb(b.pts), F = frameOf(ob, true), id = b.id;
     const { base, ground: g } = this.groundOf(b.pts);
+    b.base = base; b.top = g + 21;
     // width profile along the building to find the crossing & transepts
     const prof = [];
     for (let t = -ob.hl + 1; t < ob.hl - 1; t += 1) { const s = slicePoly(b.pts, F, t); if (s) prof.push([t, s[0], s[1]]); }
@@ -177,6 +178,7 @@ export class Landmarks {
     const { base, ground: g } = this.groundOf(b.pts);
     const ha = Math.max(ob.hl, 2.6), hb = Math.max(ob.hw, 2.6);
     const top = g + 19.5;
+    b.base = base; b.top = top;
     const flint = C3('#77726a'), stone = C3('#c9bea6'), lead = C3('#80868c');
     const C = [4.6, top - base, W.church, g - base];
     const o = { id, mat: M.flint, C, K: flint, base, roof: R.lead, roofK: lead };

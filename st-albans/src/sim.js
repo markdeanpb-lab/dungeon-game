@@ -97,7 +97,9 @@ export class Sim {
     // ---- households & people
     const homes = B.filter((b) => b.cat === 'house' || b.cat === 'flats' || (b.cat === 'shop' && b.dCentre < 700 && b.levels >= 2.5));
     let pid = 0;
+    const keep = this.popScale ?? 1;
     for (const b of homes) {
+      if (keep < 1 && hash01(b.id * 13 + 7) > keep) continue;
       let units = 1;
       if (b.cat === 'flats') units = Math.max(2, Math.round((b.area * b.levels) / 80));
       else if (b.cat === 'shop') units = R() < 0.6 ? 1 : 0;

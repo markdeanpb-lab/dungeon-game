@@ -185,3 +185,15 @@ export function fmtTime(mins, secs = false) {
   const h = Math.floor(m / 60), mm = Math.floor(m % 60), ss = Math.floor((m * 60) % 60);
   return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + (secs ? ':' + String(ss).padStart(2, '0') : '');
 }
+
+// growable typed array (avoids huge temporary JS number arrays while building geometry)
+export class GArr {
+  constructor(T = Float32Array, cap = 1024) { this.T = T; this.a = new T(cap); this.n = 0; }
+  grow(k) { if (this.n + k <= this.a.length) return; let c = this.a.length * 2; while (c < this.n + k) c *= 2; const b = new this.T(c); b.set(this.a.subarray(0, this.n)); this.a = b; }
+  push(...v) { this.grow(v.length); for (let i = 0; i < v.length; i++) this.a[this.n++] = v[i]; }
+  p2(x, y) { this.grow(2); const a = this.a; a[this.n++] = x; a[this.n++] = y; }
+  p3(x, y, z) { this.grow(3); const a = this.a; a[this.n++] = x; a[this.n++] = y; a[this.n++] = z; }
+  p4(x, y, z, w) { this.grow(4); const a = this.a; a[this.n++] = x; a[this.n++] = y; a[this.n++] = z; a[this.n++] = w; }
+  get length() { return this.n; }
+  out() { return this.a.slice(0, this.n); }
+}

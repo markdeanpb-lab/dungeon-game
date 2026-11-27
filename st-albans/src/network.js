@@ -141,7 +141,7 @@ export class Network {
       }
     }
     t = { via: Int16Array.from(via) };
-    if (this.treeCache.size > 2600) this.treeCache.delete(this.treeCache.keys().next().value);
+    if (this.treeCache.size > (this.footCap || 2600)) this.treeCache.delete(this.treeCache.keys().next().value);
     this.treeCache.set(target, t);
     return t;
   }
@@ -178,7 +178,7 @@ export class Network {
       }
     }
     t = { nxt: Int16Array.from(nxt), ndir };
-    if (this.carTreeCache.size > 1500) this.carTreeCache.delete(this.carTreeCache.keys().next().value);
+    if (this.carTreeCache.size > (this.footCap || 2600) * 0.6) this.carTreeCache.delete(this.carTreeCache.keys().next().value);
     this.carTreeCache.set(target, t);
     return t;
   }

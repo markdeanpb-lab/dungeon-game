@@ -1,21 +1,22 @@
 // Road, pavement, path, rail and water geometry draped on the terrain.
 import * as THREE from 'three';
 import { U, patch, GLSL_NOISE } from './env.js';
-import { decodePts, cumLengths, resample, clamp, Grid, hash01, polyArea } from './util.js';
+import { decodePts, cumLengths, resample, clamp, Grid, hash01, polyArea, GArr } from './util.js';
 
 const KIND = { minor: 0, twoway: 1, major: 2, oneway: 3, foot: 4, unpaved: 5, paving: 6, cycle: 7, steps: 8 };
 
 class GeoBuf {
-  constructor() { this.p = []; this.n = []; this.uv = []; this.a = []; this.i = []; this.v = 0; }
-  vert(x, y, z, nx, ny, nz, u, v, a0, a1, a2, a3) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.uv.push(u, v); this.a.push(a0, a1, a2, a3); return this.v++; }
-  tri(a, b, c) { this.i.push(a, b, c); }
+  constructor() { this.p = new GArr(); this.n = new GArr(); this.uv = new GArr(); this.a = new GArr(); this.i = new GArr(Uint32Array); this.v = 0; }
+  vert(x, y, z, nx, ny, nz, u, v, a0, a1, a2, a3) { this.p.p3(x, y, z); this.n.p3(nx, ny, nz); this.uv.p2(u, v); this.a.p4(a0, a1, a2, a3); return this.v++; }
+  tri(a, b, c) { this.i.p3(a, b, c); }
   build() {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('aR', new THREE.Float32BufferAttribute(this.a, 4));
-    g.setIndex(this.v > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
+    g.setAttribute('position', new THREE.BufferAttribute(this.p.out(), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.n.out(), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.uv.out(), 2));
+    g.setAttribute('aR', new THREE.BufferAttribute(this.a.out(), 4));
+    const ii = this.i.out();
+    g.setIndex(new THREE.BufferAttribute(this.v > 65535 ? ii : Uint16Array.from(ii), 1));
     g.computeBoundingSphere();
     return g;
   }
