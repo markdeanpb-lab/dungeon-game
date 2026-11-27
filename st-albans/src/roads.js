@@ -60,6 +60,7 @@ export class RoadBuilder {
   build() {
     const net = this.net, w = this.world;
     const road = new GeoBuf(), pave = new GeoBuf(), path = new GeoBuf(), kerb = new GeoBuf(), parapet = new GeoBuf();
+    this.frontage = [];
     const centre = (x, z) => Math.hypot(x, z) < 650;
     this.lamps = [];
     for (const e of net.edges) {
@@ -129,6 +130,28 @@ export class RoadBuilder {
             if (side > 0) { pave.tri(a, a + 2, a + 1); pave.tri(a + 1, a + 2, a + 3); kerb.tri(k, k + 1, k + 2); kerb.tri(k + 1, k + 3, k + 2); }
             else { pave.tri(a, a + 1, a + 2); pave.tri(a + 1, a + 3, a + 2); kerb.tri(k, k + 2, k + 1); kerb.tri(k + 1, k + 2, k + 3); }
           }
+          // front-garden boundaries: privet/laurel hedges, low brick walls, gaps for drives
+          if (e.rank >= 1 && e.rank <= 2 && L > 24 && this.frontage) {
+            const hedgeLine = offsetPts(pts, side * (hw + pw + 0.55));
+            let d = Math.max(trimA, 3) + hash01(e.id * 3 + side) * 4;
+            while (d < L - Math.max(trimB, 3) - 2) {
+              const seg = 4 + hash01(d * 7 + e.id) * 7, gap = 2.6 + hash01(d * 11 + e.id) * 2.5;
+              const d1 = Math.min(d + seg, L - Math.max(trimB, 3));
+              let k0 = 0; while (k0 < cum.length - 2 && cum[k0 + 1] < d) k0++;
+              const px = hedgeLine[k0][0], pz = hedgeLine[k0][1];
+              const tx = pts[Math.min(k0 + 1, pts.length - 1)][0] - pts[k0][0], tz = pts[Math.min(k0 + 1, pts.length - 1)][1] - pts[k0][1], tl = Math.hypot(tx, tz) || 1;
+              const bx = px + (tz / tl) * side * 2.5, bz = pz - (tx / tl) * side * 2.5;
+              const h = hash01(d * 13 + e.id * 5 + side);
+              if (!this.bAt || (!this.bAt(bx, bz) && !this.bAt(px, pz))) {
+                const sub = []; for (let i = 0; i < pts.length; i++) if (cum[i] >= d && cum[i] <= d1) sub.push(hedgeLine[i]);
+                const sp = (t) => { let k = 0; while (k < cum.length - 2 && cum[k + 1] < t) k++; const f = (t - cum[k]) / ((cum[k + 1] - cum[k]) || 1); return [hedgeLine[k][0] + (hedgeLine[k + 1][0] - hedgeLine[k][0]) * f, hedgeLine[k][1] + (hedgeLine[k + 1][1] - hedgeLine[k][1]) * f]; };
+                const line = [sp(d), ...sub, sp(d1)];
+                if (h < 0.55) this.frontage.push({ k: 1, h: 0.9 + hash01(d * 3) * 0.9, pts: line });
+                else if (h < 0.8) this.frontage.push({ k: 4, h: 0.75, pts: line });
+              }
+              d = d1 + gap;
+            }
+          }
           // street lamps along pavements (UK: ~every 33m on residential, alternate sides)
           if (e.rank >= 1) {
             const spacing = e.rank >= 4 ? 30 : 36;
@@ -192,7 +215,7 @@ export class RoadBuilder {
         varying vec4 vR; varying vec2 vRuv; varying vec3 vWP2; uniform float uWet; uniform float uSnow; uniform float uRain; uniform float uTime;
         ${GLSL_NOISE}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-        float kind = floor(vR.x + 0.5); float fl = vR.y; float endD = vR.z; float hw = vR.w;
+        float kind = floor(vR.x + 0.5); float fl = floor(vR.y + 0.5); float endD = vR.z; float hw = vR.w;
         float u = vRuv.x; float v = vRuv.y;
         vec3 asph = vec3(0.085, 0.087, 0.09);
         float n = fbm2(vWP2.xz * 0.35); float n2 = vnoise(vWP2.xz * 6.0);

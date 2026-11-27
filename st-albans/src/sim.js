@@ -291,7 +291,7 @@ export class Sim {
     }
     // evening out
     if (P.adult && P.age < 80) {
-      const pubP = [0.12, 0.06, 0.07, 0.09, 0.14, 0.3, 0.32][dow] * (0.5 + P.social);
+      const pubP = [0.06, 0.025, 0.03, 0.04, 0.06, 0.13, 0.14][dow] * (0.5 + P.social);
       if (disc(pubP) && this.pubs.length) {
         const pub = this.pickNear(home, this.pubs, 2200);
         if (pub) { const t0 = dow === 0 ? 13 + R() * 2 : 19.3 + R() * 1.6; go(day0 + t0 * 60 * MIN, pub, 'At ' + (pub.name || 'the pub'), { evening: true }); go(day0 + (t0 + 1.5 + R() * 2.2) * 60 * MIN, home, 'Walking home from the pub'); }
@@ -830,6 +830,20 @@ export class Sim {
     }
     // visitors & day-trippers in the town centre (St Albans draws shoppers from all over Herts)
     this._amb = (this._amb || 0) + dtSim; if (this._amb < 1) return; this._amb = 0;
+    // people chatting & smoking outside busy pubs in the evening
+    if ((this._pubT = (this._pubT || 0) + 1) > 20) {
+      this._pubT = 0;
+      for (const pub of this.pubs) {
+        const want = h > 17 || h < 0.5 ? Math.min(8, Math.floor((pub.occ || 0) / 5)) : 0;
+        pub.out = (pub.out || []).filter((a) => a.alive);
+        if (pub.out.length < want) {
+          if (!pub.door) { const ne = this.net.nearestEdge(pub.cx, pub.cz, (e) => e.car || e.foot, 80); if (ne) { const o = [0, 0, 0, 0]; this.net.posOn(ne.e, 0, ne.along, o); const dx = pub.cx - o[0], dz = pub.cz - o[1], L2 = Math.hypot(dx, dz) || 1; pub.door = [o[0] + dx / L2 * Math.min(L2 - 1, ne.e.width / 2 + 1.6), o[1] + dz / L2 * Math.min(L2 - 1, ne.e.width / 2 + 1.6)]; } else pub.door = [pub.cx, pub.cz]; }
+          const grp = Math.min(3, want - pub.out.length);
+          const gx = pub.door[0] + (this.R() - 0.5) * 4, gz = pub.door[1] + (this.R() - 0.5) * 4;
+          for (let i = 0; i < grp; i++) { const ang = i / grp * 6.28; const a = this.standPed(null, gx + Math.cos(ang) * 0.7, gz + Math.sin(ang) * 0.7); a.yaw = Math.PI - ang; pub.out.push(a); }
+        } else if (pub.out.length > want) { const a = pub.out.pop(); a.alive = false; }
+      }
+    }
     if (!this.centreNodes) {
       this.centreNodes = this.net.nodes.filter((n) => n.fadj.length && this.net.footComp[n.i] === this.net.mainFoot && Math.hypot(n.x - 120, n.z + 60) < 520);
       const R = this.R; this.attract = []; for (let i = 0; i < 40 && this.centreNodes.length; i++) this.attract.push(this.centreNodes[Math.floor(R() * this.centreNodes.length)]);

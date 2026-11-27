@@ -27,6 +27,7 @@ import { nextFrame, clamp } from './util.js';
 
 const Q = new URLSearchParams(location.search);
 
+window.__U = U;
 export class App {
   constructor() {
     this.status = document.getElementById('load-status');
@@ -77,6 +78,7 @@ export class App {
     scene.add(buildOuterland(world));
 
     await this.step('Tarmac, kerbs and York stone…', 0.38);
+    roadB.bAt = (x, z) => bl.at(x, z);
     roadB.build();
     for (const m of roadB.meshes()) scene.add(m);
     for (const m of this.rails.build(scene)) scene.add(m);
@@ -92,6 +94,7 @@ export class App {
 
     await this.step('Planting oaks, limes, yews and willows…', 0.62);
     this.veg = new Vegetation(world, lc, net, bl, water);
+    this.veg.frontage = roadB.frontage;
     const nTrees = this.veg.place();
     this.veg.build(scene);
     console.log('[trees] ' + nTrees);

@@ -19,9 +19,9 @@ const PAL = {
   buff: ['#c2a47a', '#b99a6e', '#c8ab86', '#ad9372'],
   dark: ['#6e3b2e', '#74402f', '#6a3a2c'],
   conc: ['#a9a59c', '#b8b3a8', '#9e9a92', '#8f9396'],
-  clay: ['#7d4532', '#874c37', '#6f3d2d', '#8e5843', '#744230', '#80503c'],
-  slate: ['#3f4248', '#474b52', '#3a3d42', '#43464b'],
-  concTile: ['#5a4a42', '#4e4e4e', '#5d5148', '#55504a'],
+  clay: ['#6e3e2e', '#7a4433', '#633629', '#7f5040', '#6a3c2c', '#735041', '#5e3a2e'],
+  slate: ['#3f4248', '#474b52', '#3a3d42', '#43464b', '#4d4f52'],
+  concTile: ['#5a4a42', '#4e4e4e', '#5d5148', '#55504a', '#463f3b', '#5f5d5a'],
   fascia: ['#1d3b2a', '#2a2a2a', '#5b1e22', '#1f3550', '#3a3f44', '#6b5a2a', '#244a4a', '#4a2a4a', '#e8e4da'],
 };
 const col = (hex) => new THREE.Color(hex);
@@ -250,7 +250,7 @@ export class Buildings {
         const k = r.weighted(['dash', 'render', 'red', 'tile', 'buff'], [34, 22, 28, 8, 8]);
         mat = k === 'dash' ? M.pebbledash : k === 'render' ? M.render : k === 'tile' ? M.tilehung : M.brick;
         wall = col(k === 'dash' ? r.pick(PAL.dash) : k === 'render' ? r.pick(PAL.white) : k === 'buff' ? r.pick(PAL.buff) : r.pick(PAL.red));
-        roofMat = r.chance(0.7) ? R.clay : R.conc; roof = r.chance(0.66) ? 'hip' : 'gable'; pitch = 38 + r() * 7;
+        roofMat = r.chance(0.55) ? R.clay : R.conc; roof = r.chance(0.66) ? 'hip' : 'gable'; pitch = 38 + r() * 7;
       } else if (t === 'bungalow') {
         mat = r.chance(0.5) ? M.brick : M.render; wall = col(mat === M.brick ? r.pick(PAL.red) : r.pick(PAL.white));
         roofMat = R.conc; roof = 'hip'; pitch = 30;
@@ -258,7 +258,7 @@ export class Buildings {
         const k = r.weighted(['red', 'render', 'buff', 'tile', 'timber', 'dash'], [38, 24, 12, 9, 7, 10]);
         mat = { red: M.brick, render: M.render, buff: M.brick, tile: M.tilehung, timber: M.timber, dash: M.pebbledash }[k];
         wall = col(k === 'render' || k === 'timber' ? r.pick(PAL.white) : k === 'buff' ? r.pick(PAL.buff) : k === 'dash' ? r.pick(PAL.dash) : r.pick(PAL.red));
-        roofMat = r.chance(0.65) ? R.clay : r.chance(0.5) ? R.conc : R.slate;
+        roofMat = r.chance(0.5) ? R.clay : r.chance(0.55) ? R.conc : R.slate;
         roof = r.chance(0.5) ? 'hip' : 'gable'; pitch = 36 + r() * 10;
       }
       win = W.sash;
@@ -531,7 +531,7 @@ export class Buildings {
         `)
         .replace('#include <color_fragment>', `#include <color_fragment>
         float surf = floor(vB.y + 0.5);
-        float matId = floor(vB.w);
+        float matId = floor(vB.w + 0.001);
         float seed = fract(vB.w);
         float u = vBuv.x, v = vBuv.y;
         vec3 base = diffuseColor.rgb;

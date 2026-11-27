@@ -148,7 +148,7 @@ void main(){
   // night sky
   float horizon = pow(1.0 - max(dir.y, 0.0), 3.0);
   vec3 nightCol = mix(vec3(0.004, 0.007, 0.018), vec3(0.018, 0.022, 0.035), horizon);
-  nightCol += vec3(0.11, 0.065, 0.03) * glow * pow(1.0 - max(dir.y, 0.0), 5.0); // London/town skyglow
+  nightCol += vec3(0.085, 0.062, 0.042) * glow * pow(1.0 - max(dir.y, 0.0), 5.0); // London/town skyglow
   col = mix(col, nightCol, night);
   // stars
   if (dir.y > 0.0 && starAmt > 0.01) {
@@ -183,7 +183,7 @@ void main(){
   // overcast base
   float lum = mix(0.62, 0.02, night);
   vec3 oc = overcastCol * lum * (0.75 + 0.35 * dir.y);
-  oc += vec3(0.16, 0.09, 0.045) * glow * night * (0.6 + 0.4 * (1.0 - dir.y));
+  oc += vec3(0.12, 0.085, 0.06) * glow * night * (0.6 + 0.4 * (1.0 - dir.y));
   col = mix(col, oc, overcast);
   // cloud layer
   if (dir.y > 0.0) {
@@ -198,7 +198,7 @@ void main(){
     vec3 cl = mix(vec3(0.9, 0.92, 0.96), vec3(0.45, 0.47, 0.52), thick * (0.5 + cloudDark));
     cl *= sunc * max(sunDir.y + 0.1, 0.0) * 1.3 + 0.08;
     cl += sunc * sunLit * (1.0 - thick) * 0.6 * max(sunDir.y + 0.15, 0.0);
-    vec3 nightCl = vec3(0.02, 0.022, 0.03) + vec3(0.18, 0.1, 0.05) * glow * (0.5 + thick);
+    vec3 nightCl = vec3(0.02, 0.022, 0.03) + vec3(0.13, 0.095, 0.065) * glow * (0.5 + thick);
     cl = mix(cl, nightCl, night);
     c *= smoothstep(0.0, 0.12, dir.y);
     col = mix(col, cl, c * 0.95);

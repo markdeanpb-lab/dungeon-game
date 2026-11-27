@@ -73,9 +73,11 @@ function makeTemplate(sp, seed) {
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) { const k = 0.8 + R() * 0.35; pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k * 0.85, pos.getZ(i) * k); }
     g.translate(c.x * sc, c.y * sc, c.z * sc);
-    return g.index ? g : g;
+    const br = R(); const bn = g.attributes.position.count; g.setAttribute("color", new THREE.Float32BufferAttribute(new Array(bn * 3).fill(br), 3));
+    return g;
   });
   const leafG = mergeGeos(leafGs.map((g) => { g.computeVertexNormals(); return g; }));
+  { const c = leafG.getAttribute('color'); const b = new Float32Array(c.count); for (let i = 0; i < c.count; i++) b[i] = c.getX(i); leafG.deleteAttribute('color'); leafG.setAttribute('aBlob', new THREE.Float32BufferAttribute(b, 1)); }
   // crown normals point away from crown centre for soft volumetric shading
   const pos = leafG.attributes.position, nor = leafG.attributes.normal;
   let cy = 0; for (let i = 0; i < pos.count; i++) cy += pos.getY(i); cy /= pos.count;
@@ -88,6 +90,7 @@ function farTemplate(sp) {
   const rx = sp.form === 'column' ? 0.12 : sp.form === 'cone' ? 0.25 : sp.form === 'slender' ? 0.2 : sp.form === 'tall' ? 0.25 : 0.36;
   const g = new THREE.IcosahedronGeometry(1, 0);
   g.scale(rx, ry, rx); g.translate(0, 1 - ry, 0);
+  g.setAttribute('aBlob', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count).fill(0.5), 1));
   const t = new THREE.CylinderGeometry(0.012, 0.025, 0.5, 4, 1, true); t.translate(0, 0.25, 0);
   return { leaf: g, wood: t };
 }
@@ -96,27 +99,27 @@ function canopyMaterial(far) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, side: THREE.DoubleSide });
   const common = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aTree; varying vec4 vTree; varying vec3 vLP; varying vec3 vWPt; uniform float uTime; uniform vec2 uWind;`)
+      attribute vec4 aTree; attribute float aBlob; varying float vBlob; varying vec4 vTree; varying vec3 vLP; varying vec3 vWPt; uniform float uTime; uniform vec2 uWind;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vTree = aTree; vLP = position;
+      vTree = aTree; vLP = position; vBlob = aBlob;
       float sway = (0.02 + length(uWind) * 0.006) * position.y;
       transformed.x += sin(uTime * 1.3 + aTree.x * 30.0 + position.y * 2.0) * sway;
       transformed.z += cos(uTime * 1.1 + aTree.x * 17.0) * sway * 0.7;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
       vWPt = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vTree; varying vec3 vLP; varying vec3 vWPt; uniform float uLeaf; uniform float uAutumn; uniform float uSnow; uniform float uFrost;
+      varying vec4 vTree; varying float vBlob; varying vec3 vLP; varying vec3 vWPt; uniform float uLeaf; uniform float uAutumn; uniform float uSnow; uniform float uFrost;
       uniform vec3 uLeafC[9]; uniform vec3 uAutC[9]; uniform vec3 uBarkC[9];
       ${GLSL_NOISE}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      float ever = step(0.5, fract(vTree.z * 0.5) * 2.0);
-      int sp = int(floor(vTree.z / 2.0 + 0.01));
+      float ever = mod(floor(vTree.z + 0.5), 2.0);
+      int sp = int(floor((vTree.z + 0.5) / 2.0));
       float leaf = ever > 0.5 ? 1.0 : clamp(uLeaf + (vTree.y - 0.5) * 0.35, 0.0, 1.0);
       float n = vnoise(vWPt.xz * 2.7 + vWPt.y * 1.9) * 0.45 + vnoise(vWPt.xz * 7.0 - vWPt.y * 5.0) * 0.3 + vnoise(vWPt.xz * 9.0 + vWPt.y * 8.0) * 0.25;
-      float twig = ${far ? '0.52' : '0.16'};
-      float cover = max(leaf * (ever > 0.5 ? 0.86 : 0.95), twig);
-      if (n > cover + 0.06) discard;
-      float isLeaf = step(n, leaf * 0.95) + ever;`);
+      float leafOn = ever > 0.5 ? 1.0 : step(fract(vBlob * 7.13 + vTree.x * 3.7${far ? ' + floor(vWPt.y * 0.7) * 0.37' : ''}), leaf);
+      float isLeaf = 0.0;
+      if (leafOn > 0.5) { if (n > (ever > 0.5 ? 0.6 : 0.64)) discard; isLeaf = 1.0; }
+      else { ${far ? "if (n > 0.5) discard;" : 'discard;'} }`);
   };
   patch(m, (sh) => {
     common(sh);
@@ -139,16 +142,17 @@ function canopyMaterial(far) {
   });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   patch(depth, (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aTree; varying vec4 vTree; varying vec3 vLP; varying vec3 vWPt; uniform float uTime; uniform vec2 uWind;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTree = aTree; vLP = position;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aTree; attribute float aBlob; varying float vBlob; varying vec4 vTree; varying vec3 vLP; varying vec3 vWPt; uniform float uTime; uniform vec2 uWind;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTree = aTree; vLP = position; vBlob = aBlob;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWPt = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vTree; varying vec3 vLP; varying vec3 vWPt; uniform float uLeaf; ${GLSL_NOISE}`)
+      varying vec4 vTree; varying float vBlob; varying vec3 vLP; varying vec3 vWPt; uniform float uLeaf; ${GLSL_NOISE}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      float ever = step(0.5, fract(vTree.z * 0.5) * 2.0);
+      float ever = mod(floor(vTree.z + 0.5), 2.0);
       float leaf = ever > 0.5 ? 1.0 : clamp(uLeaf + (vTree.y - 0.5) * 0.35, 0.0, 1.0);
       float n = vnoise(vWPt.xz * 2.7 + vWPt.y * 1.9) * 0.45 + vnoise(vWPt.xz * 7.0 - vWPt.y * 5.0) * 0.3 + vnoise(vWPt.xz * 9.0 + vWPt.y * 8.0) * 0.25;
-      if (n > max(leaf, ${far ? '0.3' : '0.1'}) + 0.06) discard;`);
+      float leafOn = ever > 0.5 ? 1.0 : step(fract(vBlob * 7.13 + vTree.x * 3.7${far ? ' + floor(vWPt.y * 0.7) * 0.37' : ''}), leaf);
+      if (leafOn > 0.5) { if (n > 0.62) discard; } else { ${far ? 'if (n > 0.38) discard;' : 'discard;'} }`);
   });
   return { m, depth };
 }
@@ -165,7 +169,7 @@ function barkMaterial() {
     sh.uniforms.uBarkC = { value: SPECIES.map((s) => new THREE.Color(s.bark)) };
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTree; uniform vec3 uBarkC[9]; uniform float uWet;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-      int sp = int(floor(vTree.z / 2.0 + 0.01));
+      int sp = int(floor((vTree.z + 0.5) / 2.0));
       diffuseColor.rgb = uBarkC[sp] * (0.8 + 0.3 * vTree.x) * (1.0 - uWet * 0.35);`);
   });
   return m;
@@ -290,7 +294,7 @@ export class Vegetation {
       this.groups.push(grp);
     }
     this.lastCam = new THREE.Vector3(1e9, 0, 0);
-    this.hedges(scene);
+    this.hedges(scene, this.frontage || []);
   }
 
   setInst(mesh, i, t) {
@@ -332,20 +336,46 @@ export class Vegetation {
     }
   }
 
-  hedges(scene) { this.barrierMesh(scene, true); this.barrierMesh(scene, false); }
+  hedges(scene, frontage = []) { this.frontage = frontage; this.barrierMesh(scene, true); this.barrierMesh(scene, false); this.brickWalls(scene); }
+  brickWalls(scene) {
+    const walls = this.frontage.filter((f) => f.k === 4); if (!walls.length) return;
+    const pos = [], nor = [], idx = []; const w = this.world;
+    for (const f of walls) {
+      for (let i = 0; i < f.pts.length - 1; i++) {
+        const a = f.pts[i], c = f.pts[i + 1]; const dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz); if (L < 0.2) continue;
+        const nx = dz / L * 0.12, nz = -dx / L * 0.12; const ya = w.heightAt(a[0], a[1]) - 0.2, yc = w.heightAt(c[0], c[1]) - 0.2;
+        const b = pos.length / 3;
+        for (const s of [1, -1]) { pos.push(a[0] + nx * s, ya, a[1] + nz * s, c[0] + nx * s, yc, c[1] + nz * s, c[0] + nx * s, yc + f.h, c[1] + nz * s, a[0] + nx * s, ya + f.h, a[1] + nz * s); for (let k = 0; k < 4; k++) nor.push(nx * s * 8, 0, nz * s * 8); }
+        pos.push(a[0] + nx, ya + f.h, a[1] + nz, c[0] + nx, yc + f.h, c[1] + nz, c[0] - nx, yc + f.h, c[1] - nz, a[0] - nx, ya + f.h, a[1] - nz); for (let k = 0; k < 4; k++) nor.push(0, 1, 0);
+        idx.push(b, b + 3, b + 1, b + 1, b + 3, b + 2, b + 4, b + 5, b + 7, b + 5, b + 6, b + 7, b + 8, b + 11, b + 9, b + 9, b + 11, b + 10);
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+    const m = new THREE.MeshStandardMaterial({ color: 0x7e4535, roughness: 0.9 });
+    patch(m, (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPw2;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPw2 = (modelMatrix * vec4(transformed,1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPw2; uniform float uSnow; ${GLSL_NOISE}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        float row = floor(vWPw2.y / 0.075); float bx = (vWPw2.x + vWPw2.z) / 0.225 + mod(row, 2.0) * 0.5;
+        diffuseColor.rgb *= 0.8 + 0.35 * h21(vec2(floor(bx), row));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), uSnow * step(0.9, vNormal.y));`);
+    });
+    const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'gardenwalls'; scene.add(mesh);
+  }
   barrierMesh(scene, hedge) {
     const pos = [], nor = [], idx = [];
     const w = this.world;
-    for (const b of w.D.barriers) {
-      const k = b[0]; if (k === 2) continue;
+    const list = w.D.barriers.map((b) => ({ k: b[0], h: b[1] / 10, pts: decodePts(b[2]) })).concat(hedge ? this.frontage.filter((f) => f.k === 1) : []);
+    for (const b of list) {
+      const k = b.k; if (k === 2 || k === 4) continue;
       if ((k === 1) !== hedge) continue;
-      const pts = resample(decodePts(b[2]), 3);
-      const h = b[1] ? b[1] / 10 : k === 1 ? 1.7 : k === 3 ? 2.6 : 1.5, wd = k === 1 ? 1.1 : k === 3 ? 2.2 : 0.35;
+      const pts = resample(b.pts, 3);
+      const h = b.h ? b.h : k === 1 ? 1.7 : k === 3 ? 2.6 : 1.5, wd = k === 1 ? (b.h && b.h < 1.9 ? 0.8 : 1.1) : k === 3 ? 2.2 : 0.35;
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], c = pts[i + 1]; const dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz) || 1;
         const nx = dz / L * wd / 2, nz = -dx / L * wd / 2;
         const ya = w.heightAt(a[0], a[1]) - 0.3, yc = w.heightAt(c[0], c[1]) - 0.3;
-        const jit = k === 1 ? (hash01(i * 13 + b[2][0]) - 0.5) * 0.4 : 0;
+        const jit = k === 1 ? (hash01(i * 13 + Math.round(b.pts[0][0] * 10)) - 0.5) * 0.3 : 0;
         const v = [
           [a[0] + nx, ya, a[1] + nz], [c[0] + nx, yc, c[1] + nz], [c[0] + nx * 0.7, yc + h + jit, c[1] + nz * 0.7], [a[0] + nx * 0.7, ya + h, a[1] + nz * 0.7],
           [a[0] - nx, ya, a[1] - nz], [c[0] - nx, yc, c[1] - nz], [c[0] - nx * 0.7, yc + h + jit, c[1] - nz * 0.7], [a[0] - nx * 0.7, ya + h, a[1] - nz * 0.7],

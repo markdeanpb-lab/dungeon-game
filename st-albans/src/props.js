@@ -42,7 +42,7 @@ export class Props {
       uniforms: { uNight: U.uNight, uWet: U.uWet, uCol: { value: new THREE.Color(1.0, 0.86, 0.68) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.0); }',
       fragmentShader: `varying vec2 vUv; uniform float uNight; uniform float uWet; uniform vec3 uCol;
-        void main(){ float d = length(vUv - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 3.0) * smoothstep(0.3, 0.7, uNight) * (0.075 + uWet * 0.1);
+        void main(){ float d = length(vUv - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 3.0) * smoothstep(0.3, 0.7, uNight) * (0.13 + uWet * 0.12);
           if (a < 0.003) discard; gl_FragColor = vec4(uCol * a, 1.0); }`,
     });
     this.pools = inst(scene, pool, poolMat, lamps, (o, l) => { const s = l.big ? 18 : 14; const ox = l.dx * 0.5, oz = l.dz * 0.5; o.position.set(l.x + ox * 0.35, w.heightAt(l.x + ox * 0.35, l.z + oz * 0.35) + 0.25, l.z + oz * 0.35); o.scale.set(s, 1, s); o.rotation.set(0, 0, 0); }, { name: 'lightpools', shadow: false });
