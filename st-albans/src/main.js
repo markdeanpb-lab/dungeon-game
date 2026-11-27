@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { World, ukLocal } from './world.js';
+import { World, ukLocal, DOW, MONTH } from './world.js';
 import { U, Environment, Precip } from './env.js';
 import { Landcover, buildTerrain, buildOuterland } from './terrain.js';
 import { Network } from './network.js';
@@ -22,6 +22,7 @@ import { AgentRenderer } from './agents.js';
 import { Props } from './props.js';
 import { UI } from './ui.js';
 import { Audio } from './audio.js';
+import { Wildlife } from './wildlife.js';
 import { nextFrame, clamp } from './util.js';
 
 const Q = new URLSearchParams(location.search);
@@ -117,6 +118,7 @@ export class App {
     this.sim.init(this.simMs);
     this.agents = new AgentRenderer(this);
     this.props = new Props(this); this.props.build();
+    this.wildlife = new Wildlife(this);
     await this.step('Getting the town moving…', 0.9);
     // warm start: run the last few minutes so streets are already busy
     for (let k = 0; k < warm / 1000; k++) { this.simStep(1, k % 30 === 0); if (k % 60 === 0) await nextFrame(); }
@@ -143,9 +145,15 @@ export class App {
     this.realT = 0;
     this.speed = parseFloat(Q.get('speed') || '1');
     this.paused = false;
-    const cam0 = { x: -260, z: 90 };
-    this.rig.target.set(cam0.x, world.heightAt(cam0.x, cam0.z), cam0.z);
+    // opening shot: across Verulamium Lake to the Abbey on its hill, slowly drifting in
+    const cath = this.landmarks.info.cathedral || { x: -100, z: 30 };
+    const c0 = { x: cath.x - 120, z: cath.z + 60 };
+    this.rig.target.set(c0.x, world.heightAt(c0.x, c0.z), c0.z);
     this.rig.goal.target.copy(this.rig.target);
+    this.rig.dist = this.rig.goal.dist = 980; this.rig.yaw = this.rig.goal.yaw = -0.95; this.rig.pitch = this.rig.goal.pitch = 0.2;
+    let introT = 0;
+    this.rig.tourFn = (dt, g) => { introT += dt; g.yaw += dt * 0.018; g.dist = Math.max(430, g.dist - dt * 22); g.pitch = Math.min(0.34, g.pitch + dt * 0.004); };
+    if (!Q.get('cam')) this.rig.mode = 'tour';
     if (Q.get('cam')) {
       const [x, z, d, yaw, pitch] = Q.get('cam').split(',').map(Number);
       this.rig.flyTo(x, z, d, yaw, pitch); this.rig.target.copy(this.rig.goal.target); this.rig.dist = d; this.rig.yaw = yaw; this.rig.pitch = pitch;
@@ -154,6 +162,7 @@ export class App {
     this.ui = new UI(this);
     await this.step('Opening the town…', 1);
     document.getElementById('loader')?.classList.add('done');
+    { const L = ukLocal(this.simMs); setTimeout(() => this.ui.toast('St Albans', `${DOW[L.dow]} ${L.d} ${MONTH[L.mo]} · ${String(L.h).padStart(2, '0')}:${String(L.mi).padStart(2, '0')}`), 900); }
     this.loop();
   }
 
@@ -189,13 +198,19 @@ export class App {
   // advance the simulation by dtSim seconds (sub-stepped)
   simStep(dtSim, slow = true) {
     if (dtSim <= 0) return;
-    const n = Math.min(24, Math.ceil(dtSim / 0.5));
-    const h = dtSim / n;
-    for (let i = 0; i < n; i++) {
+    // sub-step at <=0.5 s while the frame budget allows; beyond that take bigger steps
+    const t0 = performance.now();
+    let left = dtSim, steps = 0;
+    while (left > 1e-6) {
+      const spent = performance.now() - t0;
+      const over = slow === false ? false : spent > 14 && steps >= 2;
+      let h = Math.min(left, over ? Math.min(left, 3) : 0.5);
+      if (steps > 40) h = left;
       this.simMs += h * 1000;
       const L = this.local = ukLocal(this.simMs);
       this.traffic.step(h);
       this.sim.update(h, this.simMs, L);
+      left -= h; steps++;
     }
     const L = this.local;
     this.transit.update(this.simMs, L);
@@ -207,7 +222,7 @@ export class App {
     const d = L.doy;
     const leafOut = Math.min(1, Math.max(0, (d - 100) / 35));
     const fall = Math.min(1, Math.max(0, (d - 288) / 44));
-    U.uLeaf.value = Math.max(0.02, leafOut - fall * 0.98);
+    U.uLeaf.value = Math.max(0.02, leafOut - Math.pow(fall, 0.8) * 0.98);
     U.uAutumn.value = Math.min(1, Math.max(0, (d - 265) / 45)) * (d < 340 ? 1 : 1);
     U.uXmas.value = (L.mo === 10 && L.d >= 13) || L.mo === 11 || (L.mo === 0 && L.d <= 6) ? 1 : 0;
   }
@@ -224,6 +239,7 @@ export class App {
     U.uWind.value.set(Math.cos(ws.windDir) * ws.wind, Math.sin(ws.windDir) * ws.wind);
     this.agents.update(dt);
     this.props.update(dt, this);
+    this.wildlife.update(dt, dtSim);
     this.ui?.update(dt);
     this.audio?.update(dt);
     for (const m of this.modules) if (m.update) m.update(dt, this);

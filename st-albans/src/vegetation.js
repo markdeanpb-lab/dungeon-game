@@ -6,15 +6,15 @@ import { mergeGeos } from './roads.js';
 
 // species: name, evergreen, height range, crown shape (rx, ry ratio), bark colour, leaf colour
 export const SPECIES = [
-  { name: 'English oak', ever: 0, h: [13, 20], spread: 1.0, form: 'broad', bark: '#4a4238', leaf: '#3f5a26', autumn: '#8a6a2a', depth: 4 },
-  { name: 'Common lime', ever: 0, h: [16, 24], spread: 0.65, form: 'tall', bark: '#4b453d', leaf: '#4d6a2a', autumn: '#b8962e', depth: 4 },
-  { name: 'Silver birch', ever: 0, h: [11, 17], spread: 0.45, form: 'slender', bark: '#b9b4aa', leaf: '#5a7530', autumn: '#c9a33a', depth: 3 },
+  { name: 'English oak', ever: 0, h: [13, 20], spread: 1.0, form: 'broad', bark: '#4a4238', leaf: '#3f5a26', autumn: '#6e4e22', depth: 4 },
+  { name: 'Common lime', ever: 0, h: [16, 24], spread: 0.65, form: 'tall', bark: '#4b453d', leaf: '#4d6a2a', autumn: '#9a7426', depth: 4 },
+  { name: 'Silver birch', ever: 0, h: [11, 17], spread: 0.45, form: 'slender', bark: '#b9b4aa', leaf: '#5a7530', autumn: '#b08a2e', depth: 3 },
   { name: 'Yew', ever: 1, h: [7, 13], spread: 0.8, form: 'cone', bark: '#5a3e2e', leaf: '#1f2e18', autumn: '#1f2e18', depth: 2 },
-  { name: 'Weeping willow', ever: 0, h: [10, 14], spread: 1.1, form: 'weep', bark: '#5a5244', leaf: '#6f8a35', autumn: '#a7a040', depth: 3 },
+  { name: 'Weeping willow', ever: 0, h: [10, 14], spread: 1.1, form: 'weep', bark: '#5a5244', leaf: '#6f8a35', autumn: '#8f8a3a', depth: 3 },
   { name: 'Garden cherry', ever: 0, h: [5, 8], spread: 0.9, form: 'broad', bark: '#4f3a33', leaf: '#4e6a2c', autumn: '#a5442a', depth: 3 },
   { name: 'Leyland cypress', ever: 1, h: [8, 14], spread: 0.3, form: 'column', bark: '#4a3a30', leaf: '#243420', autumn: '#243420', depth: 1 },
-  { name: 'London plane', ever: 0, h: [18, 26], spread: 0.8, form: 'broad', bark: '#8a8270', leaf: '#4f6b2c', autumn: '#9a7a35', depth: 4 },
-  { name: 'Horse chestnut', ever: 0, h: [14, 22], spread: 0.9, form: 'dome', bark: '#4b4038', leaf: '#3e5a25', autumn: '#94562a', depth: 4 },
+  { name: 'London plane', ever: 0, h: [18, 26], spread: 0.8, form: 'broad', bark: '#8a8270', leaf: '#4f6b2c', autumn: '#7e5e2c', depth: 4 },
+  { name: 'Horse chestnut', ever: 0, h: [14, 22], spread: 0.9, form: 'dome', bark: '#4b4038', leaf: '#3e5a25', autumn: '#7a4220', depth: 4 },
 ];
 
 function cyl(r0, r1, a, b, sides = 5) {

@@ -140,8 +140,8 @@ export class Network {
         if (nd < dist[o.to]) { dist[o.to] = nd; via[o.to] = e.id; h.push(nd, o.to); }
       }
     }
-    t = { dist, via };
-    if (this.treeCache.size > 600) this.treeCache.delete(this.treeCache.keys().next().value);
+    t = { via: Int16Array.from(via) };
+    if (this.treeCache.size > 2600) this.treeCache.delete(this.treeCache.keys().next().value);
     this.treeCache.set(target, t);
     return t;
   }
@@ -149,7 +149,7 @@ export class Network {
   footPath(s, target) {
     if (s === target) return [];
     const t = this.footTree(target);
-    if (!isFinite(t.dist[s])) return null;
+    if (t.via[s] < 0) return null;
     const out = []; let i = s, guard = 0;
     while (i !== target && guard++ < 5000) {
       const e = this.edges[t.via[i]];
@@ -177,15 +177,15 @@ export class Network {
         if (nd < cost[o.from]) { cost[o.from] = nd; nxt[o.from] = e.id; ndir[o.from] = o.dir; h.push(nd, o.from); }
       }
     }
-    t = { cost, nxt, ndir };
-    if (this.carTreeCache.size > 300) this.carTreeCache.delete(this.carTreeCache.keys().next().value);
+    t = { nxt: Int16Array.from(nxt), ndir };
+    if (this.carTreeCache.size > 1500) this.carTreeCache.delete(this.carTreeCache.keys().next().value);
     this.carTreeCache.set(target, t);
     return t;
   }
   carPath(s, target) {
     if (s === target) return [];
     const t = this.carTree(target);
-    if (!isFinite(t.cost[s])) return null;
+    if (t.nxt[s] < 0) return null;
     const out = []; let i = s, guard = 0;
     while (i !== target && guard++ < 5000) {
       const e = this.edges[t.nxt[i]]; const dir = t.ndir[i];
@@ -193,6 +193,37 @@ export class Network {
       i = dir === 0 ? e.b : e.a;
     }
     return out;
+  }
+  // forward tree from a source: path from s to anywhere
+  carTreeFrom(s) {
+    this.fwdCache = this.fwdCache || new Map();
+    let t = this.fwdCache.get(s);
+    if (t) return t;
+    const N = this.nodes.length;
+    const cost = new Float64Array(N).fill(Infinity), pe = new Int32Array(N).fill(-1), pd = new Int8Array(N);
+    const h = new MinHeap(); cost[s] = 0; h.push(0, s);
+    while (h.size) {
+      const d = h.peekKey(), i = h.pop();
+      if (d > cost[i]) continue;
+      for (const o of this.nodes[i].out) {
+        const e = o.e;
+        const w = e.len / (e.speed || 8) + (this.nodes[o.to].ctrl === 1 ? 12 : 2) + (e.hw === 'service' ? e.len * 0.2 : 0);
+        const nd = d + w;
+        if (nd < cost[o.to]) { cost[o.to] = nd; pe[o.to] = e.id; pd[o.to] = o.dir; h.push(nd, o.to); }
+      }
+    }
+    t = { pe: Int16Array.from(pe), pd };
+    if (this.fwdCache.size > 800) this.fwdCache.delete(this.fwdCache.keys().next().value);
+    this.fwdCache.set(s, t);
+    return t;
+  }
+  carPathFrom(s, target) {
+    if (s === target) return [];
+    const t = this.carTreeFrom(s);
+    if (t.pe[target] < 0) return null;
+    const out = []; let i = target, guard = 0;
+    while (i !== s && guard++ < 5000) { const e = this.edges[t.pe[i]]; const dir = t.pd[i]; out.push({ e, dir }); i = dir === 0 ? e.a : e.b; }
+    return out.reverse();
   }
   // A* for one-off car trips
   carAstar(s, target) {

@@ -163,10 +163,10 @@ void main(){
   }
   // moon
   float md = dot(dir, moonDir);
-  if (md > 0.9990) {
+  if (md > 0.99990) {
     vec3 mx = normalize(cross(moonDir, vec3(0,1,0)));
     vec3 my = cross(mx, moonDir);
-    vec2 uv = vec2(dot(dir, mx), dot(dir, my)) / 0.0447;
+    vec2 uv = vec2(dot(dir, mx), dot(dir, my)) / 0.0125;
     float r = length(uv);
     if (r < 1.0) {
       float z = sqrt(1.0 - r * r);
@@ -332,7 +332,7 @@ export class Environment {
     const fogC = fogDay.lerp(fogNight, night);
     fogC.multiplyScalar(1 - weather.rain * 0.25);
     this.scene.fog.color.copy(fogC);
-    const baseDens = 0.00028 + oc * 0.0004 + weather.rain * 0.0012 + weather.fog * 0.008 + (weather.snow || 0) * 0.002;
+    const baseDens = 0.00028 + oc * 0.0004 + weather.rain * 0.0012 + weather.fog * 0.008 + (weather.snow || 0) * 0.0009;
     this.scene.fog.density = baseDens;
     U.uFogBase.value = 8 + (1 - weather.fog) * 30;      // mist pools in the Ver valley
     U.uFogFall.value = 18 + (1 - weather.fog) * 60;
@@ -353,7 +353,7 @@ export class Environment {
     this.sun.shadow.bias = -0.0002 - s * 0.0000006;
 
     // exposure (eye adaptation)
-    this.exposure = lerp(1.0, 1.45, night) * lerp(1, 1.08, oc);
+    this.exposure = lerp(1.0, 1.3, night) * lerp(1, 1.08, oc);
 
     // env map refresh
     const key = Math.round(alt * 2) + ':' + Math.round(oc * 10) + ':' + Math.round(weather.rain * 10) + ':' + Math.round(night * 10);

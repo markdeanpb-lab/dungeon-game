@@ -240,7 +240,8 @@ export class RoadBuilder {
         // wetness: darker + puddles
         float pud = smoothstep(0.58, 0.68, fbm2(vWP2.xz * 0.18 + 2.0));
         col *= 1.0 - uWet * 0.35;
-        col = mix(col, vec3(0.93, 0.95, 0.98), uSnow * (0.85 + 0.15 * n) * (1.0 - smoothstep(0.0, 1.0, abs(u) < hw - 1.2 ? 0.6 : 0.0)));
+        float track = (kind > 0.5 && kind < 3.5) ? smoothstep(0.35, 0.0, abs(abs(u) - hw * 0.5)) * 0.45 : 0.0;
+        col = mix(col, vec3(0.93, 0.95, 0.98), clamp(uSnow * (0.8 + 0.2 * n) * (1.0 - track) * (kind > 1.5 && kind < 3.5 ? 0.7 : 0.95), 0.0, 1.0));
         diffuseColor.rgb = col;
         float rWet = mix(1.0, mix(0.32, 0.04, pud), uWet);
         `)

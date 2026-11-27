@@ -60,7 +60,7 @@ export class CameraRig {
       }
       this.goal.dist = clamp(this.goal.dist * f, 12, 4200);
     }, { passive: false });
-    addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; this.keys.add(e.code); });
+    addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; this.keys.add(e.code); if (this.mode === 'tour' && /^(Key[WASDQERF]|Arrow)/.test(e.code)) this.setMode('orbit'); });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
   }

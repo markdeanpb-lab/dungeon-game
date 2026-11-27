@@ -15,7 +15,7 @@ export const REGIMES = {
   rain: { cloud: 1, overcast: 1, rain: 0.6, fog: 0.1, label: 'Rain' },
   showers: { cloud: 0.8, overcast: 0.55, rain: 0.8, fog: 0, label: 'Heavy showers' },
   fog: { cloud: 0.9, overcast: 0.7, rain: 0, fog: 0.85, label: 'Fog' },
-  snow: { cloud: 1, overcast: 1, rain: 0, fog: 0.2, snow: 0.7, label: 'Snow' },
+  snow: { cloud: 1, overcast: 1, rain: 0, fog: 0.1, snow: 0.7, label: 'Snow' },
 };
 const NEXT = {
   clear: { clear: 5, fair: 4, cloudy: 1.5, fog: 0.8 },

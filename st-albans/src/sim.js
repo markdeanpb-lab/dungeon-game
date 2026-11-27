@@ -67,7 +67,9 @@ export class Sim {
       const ob = obb(a.pts); if (ob.area < 15000) continue;
       const nodes = net.nodeGrid.query(ob.cx, ob.cz, Math.max(ob.hl, ob.hw)).filter((n) => n.fadj.length && net.footComp[n.i] === net.mainFoot && pointInPoly(n.x, n.z, a.pts));
       if (nodes.length < 3) continue;
-      this.parks.push({ name: a.name || 'the park', nodes, area: ob.area, cx: ob.cx, cz: ob.cz });
+      // a handful of "hub" nodes per park keeps route trees cacheable
+      const hubs = []; for (let k = 0; k < Math.min(8, nodes.length); k++) hubs.push(nodes[Math.floor((k + 0.5) / Math.min(8, nodes.length) * nodes.length)]);
+      this.parks.push({ name: a.name || 'the park', nodes: hubs, all: nodes, area: ob.area, cx: ob.cx, cz: ob.cz });
     }
     this.parks.sort((a, b) => b.area - a.area);
     // stations
@@ -86,7 +88,7 @@ export class Sim {
     if (!this.platSpots.south.length) this.platSpots.south = [cc]; if (!this.platSpots.north.length) this.platSpots.north = [cc];
     // market (St Peter's Street) for Wed & Sat
     const sp = net.edges.filter((e) => e.name === "St Peter's Street");
-    this.marketNodes = [...new Set(sp.flatMap((e) => [e.a, e.b]))].map((i) => net.nodes[i]).filter((n) => net.footComp[n.i] === net.mainFoot);
+    this.marketNodes = [...new Set(sp.flatMap((e) => [e.a, e.b]))].map((i) => net.nodes[i]).filter((n) => net.footComp[n.i] === net.mainFoot).filter((n, i) => i % 2 === 0).slice(0, 12);
     this.marketEdges = sp;
     // football: Clarence Park
     this.clarence = this.parks.find((p) => /Clarence/.test(p.name));
@@ -526,7 +528,7 @@ export class Sim {
     if (snode < 0 || !net.nodes[snode].out.length) { const n = net.carNode(from.cx, from.cz); snode = n ? n.i : -1; }
     let tnode = opts.exit ? opts.exit.N.i : (target.cnode !== undefined ? target.cnode : this.carNodeOf(target));
     if (snode < 0 || tnode < 0) { this.leave(P); return this.teleport(P, 12, done); }
-    let path = opts.exit || target === P.home ? this.carRouteFrom(snode, tnode) : net.carPath(snode, tnode);
+    let path = target === P.home ? this.carRouteFrom(snode, tnode) : net.carPath(snode, tnode);
     if (!path || !path.length) { this.leave(P); return this.teleport(P, 12, done); }
     this.leave(P);
     if (car.parked) { this.traffic.removeParked(car.parked); car.parked = null; }
@@ -556,8 +558,8 @@ export class Sim {
     return true;
   }
   carRouteFrom(s, t) {
-    // forward tree not cached: A* (bounded) for trips towards homes/exits
-    return this.net.carAstar(s, t) || this.net.carPath(s, t);
+    // trips towards homes/exits: forward tree rooted at the (popular) origin
+    return this.net.carPathFrom(s, t) || this.net.carAstar(s, t);
   }
   taxiTo(P, from, target, done) {
     const s = this.net.carNode(from.cx, from.cz), t = this.carNodeOf(target);

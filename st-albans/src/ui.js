@@ -99,7 +99,7 @@ export class UI {
       if (e.code === 'Space') { app.paused = !app.paused; this.syncSpeed(); e.preventDefault(); }
       if (e.code === 'Escape') { this.closeInsp(); if (app.rig.mode !== 'orbit') app.rig.setMode('orbit'); }
       if (e.code === 'KeyL') { this.labelsOn = !this.labelsOn; }
-      if (e.code === 'KeyH') root.classList.toggle('hide');
+      if (e.code === 'KeyH') { root.classList.toggle('hide'); this.hidden = root.classList.contains('hide'); }
     });
     this.prepLabels();
     setTimeout(() => $('#hint')?.classList.add('fade'), 14000);
@@ -226,8 +226,8 @@ export class UI {
     for (let i = 0; i < this.labels.length; i++) {
       const l = this.labels[i], el = this.labelEls[i];
       const d = Math.hypot(l.x - cam.position.x, l.z - cam.position.z, l.y - cam.position.y);
-      const lim = camH < 60 ? Math.min(l.max, l.k === 'land' ? 260 : 140) : l.max;
-      if (!this.labelsOn || d > lim || shown > 60) { el.hidden = true; continue; }
+      const lim = camH < 60 ? Math.min(l.max, l.k === 'land' ? 260 : 140) : l.k === 'land' ? Math.min(l.max, 1300) : l.max;
+      if (!this.labelsOn || this.hidden || d > lim || shown > 60) { el.hidden = true; continue; }
       v.set(l.x, l.y, l.z).project(cam);
       if (v.z > 1 || v.x < -1.1 || v.x > 1.1 || v.y < -1.1 || v.y > 1.1) { el.hidden = true; continue; }
       const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
