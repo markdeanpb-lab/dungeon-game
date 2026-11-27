@@ -311,8 +311,9 @@ export class Sim {
     P.plan = clean; P.pi = 0;
     P.returnAt = plan.returnAt ? day0 + plan.returnAt * 60 * MIN : 0;
     P.today = clean.map((it) => ({ t: it.t, act: it.act }));
-    // skip items already in the past at plan time (they're handled by placeNow)
-    while (P.pi < P.plan.length && P.plan[P.pi].t < nowMs) P.pi++;
+    // skip items well in the past at plan time (placeNow puts people there); trips that began in the
+    // last ~25 minutes stay pending so they start straight away and the streets are already busy
+    while (P.pi < P.plan.length && P.plan[P.pi].t < nowMs - 25 * MIN) P.pi++;
     const nt = P.pi < P.plan.length ? P.plan[P.pi].t : day0 + (24 + 3 + R() * 1.5) * 60 * MIN;
     this.q.push(nt, P);
     P.nextEvt = nt;

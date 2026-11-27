@@ -26,14 +26,21 @@ export class Landcover {
   P(x, z) { return [(x - this.world.minX) * this.sx, (z - this.world.minZ) * this.sz]; }
   path(ctx, pts, s = 1) { ctx.moveTo((pts[0][0] - this.world.minX) * this.sx * s, (pts[0][1] - this.world.minZ) * this.sz * s); for (let i = 1; i < pts.length; i++) ctx.lineTo((pts[i][0] - this.world.minX) * this.sx * s, (pts[i][1] - this.world.minZ) * this.sz * s); }
 
+  // draw many polygons in spatially-bucketed batches (one huge path is very slow to rasterise)
+  batched(ctx, polys, s, fn) {
+    const buckets = new Map();
+    for (const p of polys) { const k = Math.floor((p[0][0] - this.world.minX) / 300) + ',' + Math.floor((p[0][1] - this.world.minZ) / 300); let a = buckets.get(k); if (!a) buckets.set(k, a = []); a.push(p); }
+    for (const [, list] of buckets) { ctx.beginPath(); for (const p of list) { this.path(ctx, p, s); ctx.closePath(); } fn(ctx); }
+  }
   paint(roads, buildings) {
     const w = this.world, D = w.D, ctx = this.canvas.getContext('2d'), m = this.mask.getContext('2d');
     const R = rng(1234);
+    const T = [performance.now()]; const mark = (k) => { T.push(performance.now()); (this.timing = this.timing || []).push(k + ':' + Math.round(T[T.length - 1] - T[T.length - 2])); };
     // base: Hertfordshire grassland / field
     ctx.fillStyle = '#5d673e'; ctx.fillRect(0, 0, this.W, this.H);
     m.fillStyle = '#ff0000'; m.fillRect(0, 0, this.mask.width, this.mask.height);
     // base mottling
-    for (let i = 0; i < 9000; i++) {
+    for (let i = 0; i < 4000; i++) {
       const x = R() * this.W, y = R() * this.H, r = 6 + R() * 40;
       ctx.fillStyle = `rgba(${R() < 0.5 ? '40,50,20' : '120,120,70'},${0.05 + R() * 0.06})`;
       ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
@@ -90,16 +97,16 @@ export class Landcover {
         ctx.fillStyle = 'rgba(160,160,150,0.5)';
         for (let i = 0; i < ob.area / 6; i++) { const u = (R() * 2 - 1) * ob.hl, v = (R() * 2 - 1) * ob.hw; const [px, py] = this.P(ob.cx + u * ob.ux - v * ob.uz, ob.cz + u * ob.uz + v * ob.ux); ctx.fillRect(px, py, 1, 0.6); }
       } else if (k === 'wood' || k === 'scrub') {
-        for (let i = 0; i < Math.min(4000, ob.area / 25); i++) {
+        for (let i = 0; i < Math.min(1500, ob.area / 60); i++) {
           const u = (R() * 2 - 1) * ob.hl, v = (R() * 2 - 1) * ob.hw; const [px, py] = this.P(ob.cx + u * ob.ux - v * ob.uz, ob.cz + u * ob.uz + v * ob.ux);
           ctx.fillStyle = R() < 0.5 ? 'rgba(90,60,30,0.35)' : 'rgba(40,45,25,0.4)'; ctx.beginPath(); ctx.arc(px, py, 1 + R() * 3, 0, 6.283); ctx.fill();
         }
       } else if (k === 'residential') {
-        for (let i = 0; i < Math.min(6000, ob.area / 60); i++) {
+        for (let i = 0; i < Math.min(1800, ob.area / 160); i++) {
           const u = (R() * 2 - 1) * ob.hl, v = (R() * 2 - 1) * ob.hw; const [px, py] = this.P(ob.cx + u * ob.ux - v * ob.uz, ob.cz + u * ob.uz + v * ob.ux);
           const h = R();
           ctx.fillStyle = h < 0.25 ? 'rgba(110,105,95,0.35)' : h < 0.5 ? 'rgba(70,95,40,0.35)' : 'rgba(45,60,28,0.3)';
-          ctx.fillRect(px, py, 3 + R() * 8, 3 + R() * 8);
+          ctx.fillRect(px, py, 4 + R() * 10, 4 + R() * 10);
         }
       }
       ctx.restore();
@@ -107,11 +114,11 @@ export class Landcover {
       m.fillStyle = k === 'water' ? '#0000ff' : VEG.has(k) ? '#ff0000' : '#00ff00';
       m.beginPath(); this.path(m, pts, 0.5); m.closePath(); for (const h of holes) { this.path(m, h, 0.5); m.closePath(); } m.fill('evenodd');
     }
+    mark('areas');
     // patios / hard standing round houses, contact shadow
     ctx.strokeStyle = 'rgba(120,115,105,0.55)'; ctx.lineWidth = 3 * this.sx; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    for (const b of buildings) if (b.kind === 'house') { this.path(ctx, b.pts); ctx.closePath(); }
-    ctx.stroke();
+    this.batched(ctx, buildings.filter((b) => b.kind === 'house').map((b) => b.pts), 1, (c) => c.stroke());
+    mark('patios');
     // roads: pavements then carriageway
     const roadOrder = roads.slice().sort((a, b) => b.hw - a.hw);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -133,19 +140,17 @@ export class Landcover {
       ctx.lineWidth = Math.max(1.2, r.width * this.sx);
       ctx.beginPath(); this.path(ctx, r.pts); ctx.stroke();
     }
+    mark('roads');
     // building footprints: soft contact shadow + base
     ctx.save();
-    ctx.filter = 'blur(2px)';
-    ctx.fillStyle = 'rgba(20,20,18,0.55)';
-    ctx.beginPath();
-    for (const b of buildings) { this.path(ctx, b.pts); ctx.closePath(); }
-    ctx.fill();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(20,20,18,0.25)'; ctx.lineWidth = 3; ctx.fillStyle = 'rgba(20,20,18,0.55)';
+    this.batched(ctx, buildings.map((b) => b.pts), 1, (c) => { c.stroke(); c.fill(); });
     ctx.restore();
     m.fillStyle = '#00ff00';
-    m.beginPath();
-    for (const b of buildings) { this.path(m, b.pts, 0.5); m.closePath(); }
-    m.fill();
+    this.batched(m, buildings.map((b) => b.pts), 0.5, (c) => c.fill());
 
+    mark('shadows');
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.flipY = false;
     this.tex.anisotropy = 8; this.tex.generateMipmaps = true; this.tex.minFilter = THREE.LinearMipmapLinearFilter;

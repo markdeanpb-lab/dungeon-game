@@ -69,7 +69,7 @@ function makeTemplate(sp, seed) {
   const sc = 1 / maxY;
   const woodG = mergeGeos(wood.map((g) => { g.scale(sc, sc, sc); return g; }));
   const leafGs = blobs.map(([c, r]) => {
-    const g = new THREE.IcosahedronGeometry(r * sc * 0.75, 1);
+    const g = new THREE.IcosahedronGeometry(r * sc * 0.75, sp.form === 'column' || sp.form === 'cone' ? 1 : 0);
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) { const k = 0.8 + R() * 0.35; pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k * 0.85, pos.getZ(i) * k); }
     g.translate(c.x * sc, c.y * sc, c.z * sc);
@@ -275,7 +275,7 @@ export class Vegetation {
       const ft = farTemplate(SPECIES[s]);
       const grp = { sp: s, list, near: [], far: null };
       for (let k = 0; k < tmplN; k++) {
-        const cap = Math.min(list.length, 2600);
+        const cap = Math.min(list.length, 1800);
         const wood = new THREE.InstancedMesh(templ[k].wood, bark, cap);
         const leaf = new THREE.InstancedMesh(templ[k].leaf, leafMat.m, cap);
         leaf.customDepthMaterial = leafMat.depth;
@@ -311,7 +311,7 @@ export class Vegetation {
     if (!force && cam.position.distanceToSquared(this.lastCam) < 30 * 30) return;
     this.lastCam.copy(cam.position);
     const cx = cam.position.x, cz = cam.position.z;
-    const R2 = Math.max(260, Math.min(520, cam.position.y * 1.5)) ** 2;
+    const R2 = Math.max(220, Math.min(420, (cam.position.y - this.world.heightAt(cam.position.x, cam.position.z)) * 1.4)) ** 2;
     for (const g of this.groups) {
       const nearCounts = g.near.map(() => 0); let fc = 0;
       for (const t of g.list) {

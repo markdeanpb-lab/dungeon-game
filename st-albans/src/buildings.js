@@ -330,7 +330,12 @@ export class Buildings {
   buildOne(b, buf) {
     const w = this.world, st = this.style(b);
     b.style = st;
-    const pts = b.pts, n = pts.length;
+    // shrink each footprint by a few (building-specific) centimetres so walls shared with neighbours
+    // or duplicated in OSM never end up exactly coplanar (z-fighting)
+    const ob0 = obb(b.pts);
+    const eps = 0.03 + hash01(b.id * 97 + 5) * 0.05;
+    const kk = 1 - eps / Math.max(1.5, ob0.hw);
+    const pts = b.pts.map((p) => [b.cx + (p[0] - b.cx) * kk, b.cz + (p[1] - b.cz) * kk]), n = pts.length;
     let hmin = 1e9, hsum = 0, hmax = -1e9;
     for (const p of pts) { const h = w.heightAt(p[0], p[1]); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); hsum += h; }
     const ground = Math.max(hsum / n, hmin);
@@ -527,7 +532,8 @@ export class Buildings {
         varying vec4 vB; varying vec4 vC; varying vec2 vBuv; varying vec3 vWPB; varying vec3 vNW; varying vec4 vLit;
         uniform float uTime; uniform float uWet; uniform float uSnow; uniform float uFrost; uniform float uNight; uniform float uXmas; uniform float uSimMin;
         ${GLSL_NOISE}
-        float hb(float a, float b, float c){ return fract(sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453); }
+        float hb(float a, float b, float c){ a = floor(a + 0.5); vec3 p = vec3(mod(a, 512.0), floor(a / 512.0) + b * 7.0, c * 3.0 + b * 0.13);
+          p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
         `)
         .replace('#include <color_fragment>', `#include <color_fragment>
         float surf = floor(vB.y + 0.5);

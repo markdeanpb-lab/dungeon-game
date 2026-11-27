@@ -96,7 +96,7 @@ function carGeo(body) {
     if (body === BODY.taxi) g.push(boxG(0.25, 0.12, 0.55, cx, hb + ch + 0.11, 0, 5));
   }
   const wb = L * 0.32;
-  for (const x of [wb, -wb]) for (const z of [W / 2 - 0.12, -W / 2 + 0.12]) g.push(cylG(0.33, 0.33, 0.24, x, 0.33, z, 2, 0, 10, 'z'));
+  for (const x of [wb, -wb]) for (const z of [W / 2 - 0.12, -W / 2 + 0.12]) g.push(cylG(0.33, 0.33, 0.24, x, 0.33, z, 2, 0, 7, 'z'));
   return merge(g);
 }
 function busGeo(dd) {
@@ -224,7 +224,11 @@ export class AgentRenderer {
     this.buses = { [BODY.bus]: new Pool(scene, busGeo(false), vm, 80, [['aV', 4]], { name: 'buses' }), [BODY.dd]: new Pool(scene, busGeo(true), vm, 80, [['aV', 4]], { name: 'buses' }) };
     this.bikes = new Pool(scene, bikeGeo(), vm, 400, [['aV', 4]], { name: 'bikes' });
     this.parked = {};
-    for (const b of [BODY.hatch, BODY.saloon, BODY.suv, BODY.van]) this.parked[b] = new Pool(scene, carGeo(b), vm, 16000, [['aV', 4]], { name: 'parked', shadow: true });
+    for (const b of [BODY.hatch, BODY.saloon, BODY.suv, BODY.van]) this.parked[b] = new Pool(scene, carGeo(b), vm, 3000, [['aV', 4]], { name: 'parked', shadow: true });
+    // distant parked cars: two boxes (body + glasshouse)
+    const lo = merge([boxG(4.3, 0.75, 1.8, 0, 0.62, 0, 0), boxG(2.2, 0.55, 1.55, -0.25, 1.25, 0, 1)]);
+    this.parkedFar = new Pool(scene, lo, vm, 22000, [['aV', 4]], { name: 'parked', shadow: false });
+    this.lastParkCam = new THREE.Vector3(1e9, 0, 0);
     this.trainMid = new Pool(scene, trainGeo(false), vm, 400, [['aV', 4]], { name: 'trains' });
     this.trainCab = new Pool(scene, trainGeo(true), vm, 120, [['aV', 4]], { name: 'trains' });
     this.lightsOn = 0;
@@ -275,15 +279,22 @@ export class AgentRenderer {
     for (const k in this.buses) this.buses[k].end();
     this.bikes.end();
     // parked cars (rebuild when changed)
-    if (tr.parkedDirty) {
-      tr.parkedDirty = false;
+    if (tr.parkedDirty || cam.distanceToSquared(this.lastParkCam) > 45 * 45) {
+      tr.parkedDirty = false; this.lastParkCam.copy(cam);
       for (const k in this.parked) this.parked[k].begin();
+      this.parkedFar.begin();
+      const camH = cam.y - app.world.heightAt(cam.x, cam.z);
+      const near2 = Math.max(160, Math.min(380, camH * 1.6)) ** 2;
       for (const p of tr.parked) {
-        const pool = this.parked[p.body] || this.parked[BODY.hatch];
-        const i = pool.add(p.x, p.y + 0.02, p.z, p.yaw, 0, 1); if (i < 0) continue;
+        const d2 = (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2;
+        let pool = d2 < near2 ? (this.parked[p.body] || this.parked[BODY.hatch]) : this.parkedFar;
+        let i = pool.add(p.x, p.y + 0.02, p.z, p.yaw, 0, 1);
+        if (i < 0 && pool !== this.parkedFar) { pool = this.parkedFar; i = pool.add(p.x, p.y + 0.02, p.z, p.yaw, 0, 1); }
+        if (i < 0) continue;
         pool.set('aV', i, pk(p.colour), 0, 0, 0);
       }
       for (const k in this.parked) this.parked[k].end();
+      this.parkedFar.end();
     }
     // trains
     const TM = this.trainMid, TC = this.trainCab; TM.begin(); TC.begin();

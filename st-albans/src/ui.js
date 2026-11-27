@@ -302,7 +302,7 @@ export class UI {
       const speed = Math.round(Math.abs(t.v) * 2.237);
       h = `<header><div class="k">Train</div><h2>${esc(t.label)}</h2><div class="sub">${t.cars} carriages · ${t.stopping ? 'calls at ' + (t.kind === 'abbey' ? 'St Albans Abbey' : 'St Albans City') : 'non-stop through St Albans'}</div></header>
         <dl class="kv"><dt>Speed</dt><dd>${speed} mph</dd><dt>Passengers</dt><dd>${t.pax.toLocaleString()}</dd>
-        ${t.boardedN ? `<dt>Boarded here</dt><dd>${t.boardedN} commuters</dd>` : ''}${t.alightN ? `<dt>Got off here</dt><dd>${t.alightN}</dd>` : ''}
+        ${t.boardedN ? `<dt>Boarded here</dt><dd>${t.boardedN} commuter${t.boardedN === 1 ? '' : 's'}</dd>` : ''}${t.alightN ? `<dt>Got off here</dt><dd>${t.alightN}</dd>` : ''}
         <dt>Scheduled</dt><dd>${fmtTime(ukLocal(t.at).minOfDay)}</dd></dl>`;
     } else if (s.type === 'bld') {
       const b = s.b;
@@ -360,7 +360,8 @@ export class UI {
     const L = app.local;
     const market = app.props.marketOn > 0.5;
     const busy = app.sim.pubs.filter((p) => p.occ > 0).sort((a, b) => b.occ - a.occ).slice(0, 3);
-    $('#t-town').innerHTML = `
+    const quick = `<div class="row quick"><button id="qPerson">Follow someone</button><button id="qTrain">Ride a train</button><button id="qBus">Catch a bus</button></div>`;
+    $('#t-town').innerHTML = quick + `
       <div class="big"><div><b>${(tot - st.away - st.london).toLocaleString()}</b><span>in town now</span></div><div><b>${(st.travelling + st.platform).toLocaleString()}</b><span>out and about</span></div><div><b>${tr.moving.toLocaleString()}</b><span>vehicles moving</span></div></div>
       ${bar('At home', st.home, tot)}${bar('Asleep', st.asleep, tot, 'dim')}${bar('At work in town', st.work, tot * 0.25)}${bar('At school', st.school, tot * 0.2)}
       ${bar('Working in London', st.london, tot * 0.2, 'acc')}${bar('Away (work / uni)', st.away, tot * 0.25)}${bar('Shopping', st.shops, 2000)}${bar('Pubs, cafés & restaurants', st.pub, 2500)}${bar('In the parks', st.park, 1500)}
@@ -370,6 +371,21 @@ export class UI {
       ${market ? '<div class="pill">Market day on St Peter’s Street</div>' : ''}
       ${busy.length ? `<div class="sub2">Busiest pubs: ${busy.map((p) => esc(p.name || 'pub') + ' (' + p.occ + ')').join(', ')}</div>` : ''}
       <canvas id="spark" width="300" height="54" aria-label="People out and about, last 24 hours"></canvas>`;
+    $('#qPerson').onclick = () => {
+      const cand = app.sim.peds.filter((a) => a.alive && a.P && a.state === 'walk' && a.path && a.path.length - a.pi > 4);
+      if (!cand.length) return; const a = cand[Math.floor(Math.random() * cand.length)];
+      this.sel = { type: 'ped', a }; this.renderInsp(true); this.follow();
+    };
+    $('#qTrain').onclick = () => {
+      const t = app.transit.trains.filter((x) => !x.hidden && x.pos.some((p) => p)).sort((a, b) => b.cars - a.cars)[0];
+      if (!t) { this.toast('No trains in view', 'The next one is due within a few minutes'); return; }
+      this.sel = { type: 'train', t }; this.renderInsp(true); this.follow();
+    };
+    $('#qBus').onclick = () => {
+      const b = app.traffic.vehicles.filter((v) => v.kind === 'bus' && !v.done);
+      if (!b.length) { this.toast('No buses running', 'Services run from about 6am to 11pm'); return; }
+      this.sel = { type: 'veh', v: b[Math.floor(Math.random() * b.length)] }; this.renderInsp(true); this.follow();
+    };
     const c = $('#spark'); if (!c) return; const g = c.getContext('2d'); const hist = app.sim.history;
     g.clearRect(0, 0, 300, 54);
     if (hist.length > 2) {
