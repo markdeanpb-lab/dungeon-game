@@ -10,6 +10,47 @@ const DEAD_END_SIGNS = [
 ];
 
 const _c = new THREE.Color();
+const pointInPoly = ([x, y], P) => {
+  let ins = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [xi, yi] = P[i], [xj, yj] = P[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+};
+// Camera cutaway: town fragments above 3 m that sit within a few metres of the line of sight from the camera
+// to the point it looks at are dithered away, so the near-side terrace never hides your car.
+function addCutaway(material, scene) {
+  const U = { uFocus: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() }, uCutR: { value: 2.6 } };
+  material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nuniform vec3 uFocus, uCam;\nuniform float uCutR;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if (uCutR > 0.0 && vWPos.y > 3.0) {
+        vec3 d = uFocus - uCam; float t = dot(vWPos - uCam, d) / dot(d, d);
+        if (t > 0.0 && t < 0.995) {
+          float k = (length(vWPos - (uCam + d * t)) - uCutR) / 0.9;
+          vec2 q = mod(floor(gl_FragCoord.xy), 4.0); // 4x4 Bayer screen-door edge
+          vec4 r0 = vec4(0., 8., 2., 10.), r1 = vec4(12., 4., 14., 6.), r2 = vec4(3., 11., 1., 9.), r3 = vec4(15., 7., 13., 5.);
+          vec4 row = q.y < 1. ? r0 : q.y < 2. ? r1 : q.y < 3. ? r2 : r3;
+          float b = (q.x < 1. ? row.x : q.x < 2. ? row.y : q.x < 3. ? row.z : row.w) / 16. + 1. / 32.;
+          if (k < b) discard;
+        }
+      }`);
+  };
+  const dir = new THREE.Vector3(), prev = scene.onBeforeRender;
+  scene.onBeforeRender = function (renderer, sc, camera, ...rest) {
+    if (prev) prev.call(this, renderer, sc, camera, ...rest);
+    if (!camera || !camera.isPerspectiveCamera) return;
+    camera.getWorldDirection(dir);
+    const t = dir.y < -.05 ? (.8 - camera.position.y) / dir.y : 0;
+    U.uCam.value.copy(camera.position); U.uFocus.value.copy(camera.position).addScaledVector(dir, t);
+    U.uCutR.value = t > 0 ? 2.6 : 0;
+  };
+  return U;
+}
 const lin = (hex, k = 1) => { _c.set(hex); return [_c.r * k, _c.g * k, _c.b * k]; }; // sRGB hex -> linear rgb
 
 // Accumulates flat-shaded, atlas-textured, vertex-coloured triangles into spatial chunks, then emits
@@ -273,6 +314,7 @@ export class World {
       town: new THREE.MeshLambertMaterial({ map: TX.townAtlas(town.shops), vertexColors: true }),
     };
     mats.grass.map.repeat.set(1 / 9, 1 / 9); mats.road.map.repeat.set(1 / 7, 1 / 7); mats.pave.map.repeat.set(1 / 3.2, 1 / 3.2);
+    this.cutaway = addCutaway(mats.town, S);
 
     // ground
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), mats.grass);
@@ -286,8 +328,8 @@ export class World {
       sh.holes = p.h.map(h => new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y))));
       return sh;
     });
-    // road (play streets + the decorative streets around them)
-    const rg = new THREE.ShapeGeometry(shapesOf(map.roadPoly.concat(town.roadPoly))); rg.rotateX(-Math.PI / 2); rg.translate(0, .03, 0);
+    // road: play streets, the decorative streets around them and car parks (pavement-separated, so one flat mesh)
+    const rg = new THREE.ShapeGeometry(shapesOf(map.roadPoly.concat(town.roadPoly, town.parking || []))); rg.rotateX(-Math.PI / 2); rg.translate(0, .03, 0);
     const road = new THREE.Mesh(rg, mats.road); road.receiveShadow = true; S.add(road);
     // pavement with kerbs
     const pg = new THREE.ExtrudeGeometry(shapesOf(map.pavePoly.concat(town.pavePoly)), { depth: .15, bevelEnabled: false });
@@ -296,7 +338,6 @@ export class World {
 
     this.buildMarkings();
     this.buildTown();
-    this.buildTrees();
     this.buildStreetFurniture();
   }
 
@@ -391,9 +432,10 @@ export class World {
       if (capCol) { const pts = []; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; pts.push(at(add(c, [Math.cos(a) * r1, Math.sin(a) * r1]), h1)); } B.face(pts, pts.map(() => [.5, .5]), UV.white, capCol, [0, 0, 1]); }
     };
     const ico = new THREE.IcosahedronGeometry(1, 0).attributes.position.array;
-    const blob = (c, h, r, rz, col) => {
-      for (let i = 0; i < ico.length; i += 9) {
-        const P = [0, 3, 6].map(k => [c[0] + ico[i + k] * r, c[1] - ico[i + k + 2] * r, h + ico[i + k + 1] * rz]);
+    const blob = (c, h, r, rz, col, geo = ico, rot = 0) => {
+      const cs = Math.cos(rot), sn = Math.sin(rot);
+      for (let i = 0; i < geo.length; i += 9) {
+        const P = [0, 3, 6].map(k => { const gx = geo[i + k], gz = geo[i + k + 2]; return [c[0] + (gx * cs - gz * sn) * r, c[1] - (gx * sn + gz * cs) * r, h + geo[i + k + 1] * rz]; });
         B.face(P, [[.5, .5], [.5, .5], [.5, .5]], UV.white, col, [(P[0][0] + P[1][0] + P[2][0]) / 3 - c[0], (P[0][1] + P[1][1] + P[2][1]) / 3 - c[1], (P[0][2] + P[1][2] + P[2][2]) / 3 - h]);
       }
     };
@@ -407,8 +449,7 @@ export class World {
         for (let k = 0; k < n; k++) box(lerp(P, Q, (k + .5) / n), u, L / n, .06, h0, h0 + hgt, UV.fence, lin('#ffffff', .75 + rand() * .3), UV.white, lin('#5a4330'));
         return;
       }
-      box(c, u, L, thick, h0, h0 + hgt - .06, U(A.wall(m)), lin('#ffffff', .9 + rand() * .15), UV.white, WHITE, true);
-      box(c, u, L + .04, thick + .08, h0 + hgt - .06, h0 + hgt, UV.white, lin('#cfc5b2'));
+      box(c, u, L, thick, h0, h0 + hgt, U(A.wall(m)), lin('#ffffff', .9 + rand() * .15), UV.white, lin('#cfc5b2'), true);
     };
 
     // ---------------- houses
@@ -424,6 +465,7 @@ export class World {
       const shop = h.shop !== undefined;
       const ua = h.dr ? 1 : 0, ub = 1 - ua;
       const out = [-n[0], -n[1], 0], back = [n[0], n[1], 0];
+      B.face([at(F0, .06), at(F1, .06), at(B1, .06), at(B0, .06)], [[.5, .5], [.5, .5], [.5, .5], [.5, .5]], UV.white, lin('#3b3631'), [0, 0, 1]);
       // front and back walls
       B.face([at(F0, 0), at(F1, 0), at(F1, e), at(F0, e)], [[ua, 0], [ub, 0], [ub, 1], [ua, 1]], U(shop ? A.shop(h.shop) : A.facade(h.m, h.l)), shop ? WHITE : wallCol, out);
       B.face([at(B1, 0), at(B0, 0), at(B0, e), at(B1, e)], [[ua, 0], [ub, 0], [ub, 1], [ua, 1]], U(A.back(h.m)), wallCol, back);
@@ -436,8 +478,8 @@ export class World {
       const F0o = sub(sub(F0, mul(n0, ov)), mul(t, x0)), F1o = add(sub(F1, mul(n1, ov)), mul(t, x1));
       const B0o = sub(add(B0, mul(n0, ov)), mul(t, x0)), B1o = add(add(B1, mul(n1, ov)), mul(t, x1));
       const R0 = sub(M0, mul(t, x0)), R1 = add(M1, mul(t, x1));
-      const tiles = h.rf === 1, k = .8 + rand() * .3;
-      const roofCol = tiles ? lin('#ffffff', k) : [k * (.97 + rand() * .06), k, k * (1 + rand() * .06)];
+      const tiles = h.rf === 1, rv = rand(), k = rv < .12 ? .62 + rand() * .1 : rv > .9 ? 1.08 + rand() * .1 : .82 + rand() * .2;
+      const roofCol = tiles ? lin('#ffffff', k) : [k * (.95 + rand() * .08), k * (.98 + rand() * .03), k * (1 + rand() * .07)];
       B.face([at(F0o, e - dr), at(F1o, e - dr), at(R1, rh), at(R0, rh)], [[0, 0], [1, 0], [1, 1], [0, 1]], tiles ? UV.tiles : UV.slate, roofCol, [out[0], out[1], 1.4]);
       B.face([at(B1o, e - dr), at(B0o, e - dr), at(R0, rh), at(R1, rh)], [[0, 0], [1, 0], [1, 1], [0, 1]], tiles ? UV.tiles : rand() < .18 ? UV.rooflight : UV.slate, roofCol, [back[0], back[1], 1.4]);
       // gutters / fascias
@@ -545,6 +587,11 @@ export class World {
       const tris = THREE.ShapeUtils.triangulateShape(v2, []);
       const uvOf = q => { const d = sub(q, B0); return [Math.min(1, Math.max(0, (d[0] * t[0] + d[1] * t[1]) / 5.5)), Math.min(1, Math.max(0, (d[0] * n[0] + d[1] * n[1]) / 18))]; };
       for (const [a, b, d] of tris) B.face([at(pl.p[a], .04), at(pl.p[b], .04), at(pl.p[d], .04)], [uvOf(pl.p[a]), uvOf(pl.p[b]), uvOf(pl.p[d])], uvc, lin('#ffffff', k), [0, 0, 1]);
+      const nb = rand() < .6 ? 1 + Math.floor(rand() * 2) : 0, W = len(sub(B1, B0));
+      for (let i = 0; i < nb; i++) { // shrubs along the side fences
+        const side = rand() < .5 ? .12 : .88, q = add(lerp(B0, B1, side), mul(n, 3 + rand() * 9));
+        if (pointInPoly(q, pl.p)) blob(q, .3, .55 + rand() * .45 * Math.min(1, W / 5), .7 + rand() * .4, lin(pick(['#3f6e2e', '#4d7f35', '#5b8a3a', '#2f5e2a', '#6b8f3a'])), ico, rand() * 6);
+      }
     }
     for (const f of T.fences) {
       B.at(f.p[0][0], f.p[0][1]);
@@ -606,6 +653,18 @@ export class World {
       }
     }
 
+    // ---------------- trees (back gardens, verges, the park): merged too, so off-screen ones are culled
+    const crown = new THREE.IcosahedronGeometry(1, 1).attributes.position.array;
+    const greens = ['#3f8a3a', '#4e9b3f', '#2f7a3d', '#6aa84f', '#5d9440', '#3a7f52', '#55803a'];
+    this.map.trees.forEach(([x, y], i) => {
+      B.at(x, y); const s = .75 + rand() * .7;
+      cyl([x, y], 0, 3.3 * s, .26 * s, .17 * s, 5, lin('#6b4a32'));
+      for (let k = 0; k < 2; k++) {
+        const r = (2.2 - k * .6) * s, c = [x + (rand() - .5) * 1.4 * k, y + (rand() - .5) * 1.4 * k], h = (3.4 + k * 1.6) * s;
+        blob(c, h, r, r * .88, lin(greens[(i + k) % greens.length], .9 + rand() * .2), crown, rand() * 6.3);
+      }
+    });
+
     // ---------------- merge into meshes, one per chunk
     const meshes = B.meshes(this.mats.town);
     for (const m of meshes) { m.castShadow = m.receiveShadow = true; this.scene.add(m); }
@@ -624,28 +683,6 @@ export class World {
     const wires = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x1c1c1c, transparent: true, opacity: .75 }));
     wires.frustumCulled = false; this.scene.add(wires);
     this.townStats = { chunks: meshes.length, tris: B.total() / 3, houseTris: houseTris / 3, houses: houses.length };
-  }
-
-  buildTrees() {
-    const trees = this.map.trees, n = trees.length;
-    const trunkG = new THREE.CylinderGeometry(.18, .28, 3, 6); trunkG.translate(0, 1.5, 0);
-    const crownG = new THREE.IcosahedronGeometry(1, 1);
-    const trunk = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: 0x6b4a32 }), n);
-    const crown = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), n * 2);
-    const o = new THREE.Object3D(), c = new THREE.Color();
-    const greens = ['#3f8a3a', '#4e9b3f', '#2f7a3d', '#6aa84f', '#5d9440', '#3a7f52'];
-    trees.forEach(([x, y], i) => {
-      const s = .8 + Math.random() * .7;
-      o.position.set(x, 0, -y); o.scale.set(s, s, s); o.rotation.set(0, Math.random() * 6, 0); o.updateMatrix(); trunk.setMatrixAt(i, o.matrix);
-      for (let k = 0; k < 2; k++) {
-        const r = (2.2 - k * .6) * s;
-        o.position.set(x + (Math.random() - .5) * 1.2 * k, (3.2 + k * 1.6) * s, -y + (Math.random() - .5) * 1.2 * k);
-        o.scale.set(r, r * .9, r); o.rotation.set(Math.random(), Math.random() * 6, 0); o.updateMatrix(); crown.setMatrixAt(i * 2 + k, o.matrix);
-        crown.setColorAt(i * 2 + k, c.set(greens[(i + k) % greens.length]));
-      }
-    });
-    trunk.castShadow = crown.castShadow = true; crown.receiveShadow = true;
-    this.scene.add(trunk, crown);
   }
 
   buildStreetFurniture() {

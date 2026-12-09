@@ -308,9 +308,14 @@ def lay_piece(piece, r, ri):
         if built:
             sbr = min((x - Pm.x) * nx + (y - Pm.y) * ny for g in parts(inter) for (x, y) in g.exterior.coords)
         slots.append({'P0': (P0.x, P0.y), 'P1': (P1.x, P1.y), 'n0': nrm(piece, s0), 'n1': nrm(piece, s1), 'built': built, 'sbr': sbr})
-    for k in range(1, N - 1):  # fill single gaps
-        if not slots[k]['built'] and slots[k - 1]['built'] and slots[k + 1]['built']:
-            slots[k]['built'] = True
+    if r['play']:  # the play streets are continuous terraces end to end (OSM gaps there are missing data)
+        for sl in slots:
+            sl['built'] = True
+    for gap in (1, 2, 3):  # fill short gaps so terraces read as continuous rows
+        for k in range(1, N - gap):
+            if slots[k - 1]['built'] and slots[k + gap]['built'] and not any(slots[j]['built'] for j in range(k, k + gap)):
+                for j in range(k, k + gap):
+                    slots[j]['built'] = True
     k = 0
     while k < N:
         if not slots[k]['built']:
@@ -320,7 +325,7 @@ def lay_piece(piece, r, ri):
             j += 1
         group = slots[k:j]
         sbs = sorted(s['sbr'] for s in group if s['sbr'] is not None)
-        med = sbs[len(sbs) // 2] if sbs else 0
+        med = sbs[len(sbs) // 2] if sbs else (0 if r['name'] == 'Catherine Street' else 1.6)
         sb = 0.0 if med < 0.9 else round(min(2.3, max(1.3, med)), 1)
         if r['name'] == 'Catherine Street':
             sb = 0.0 if med < 1.6 else sb
@@ -421,6 +426,20 @@ for h in houses:
         claimed.add(h['out']['poly'])
 for b in special:
     claimed.add(Polygon(b['p']))
+# OSM car parks (Dalton Lodge, the one inside the triangle...) become tarmac, not lawn
+parks = []
+built = unary_union([h['body'] for h in houses] + [h['out']['poly'] for h in houses if h['out']])
+for wid, (tg, refs) in ways.items():
+    if tg.get('amenity') != 'parking' or len(refs) < 4 or refs[0] != refs[-1]:
+        continue
+    P = Polygon([nodes[r] for r in refs if r in nodes])
+    if not P.is_valid or not P.intersects(TOWN):
+        continue
+    P = P.intersection(TOWN).difference(pave_all).difference(built.buffer(.5))
+    for q in parts(P):
+        if q.area > 30:
+            parks.append(q); claimed.add(q)
+parks_union = unary_union(parks) if parks else Polygon()
 plots = [None] * len(houses)
 alive = [True] * len(houses)
 for g in range(3, 31, 3):
@@ -511,12 +530,18 @@ for i, h in enumerate(houses):
         cx, cy = bx + nx * (reach - 2.5) + tx * rng.uniform(-1.5, 1.5), by + ny * (reach - 2.5) + ty * rng.uniform(-1.5, 1.5)
         if P.contains(Point(cx, cy)):
             gtrees.append([R2(cx), R2(cy)])
+    if P.area > 110:  # big corner gardens get trees, not open lawn
+        x0, y0, x1, y1 = P.bounds
+        for _ in range(int(P.area / 70)):
+            q = (rng.uniform(x0, x1), rng.uniform(y0, y1))
+            if P.buffer(-1.5).contains(Point(q)) and all(math.dist(q, g) > 4.5 for g in gtrees[-12:]):
+                gtrees.append([R2(q[0]), R2(q[1])])
 
 # ---- frontage that isn't a house: garden walls, fences, hedges
 front_zone = unary_union([Polygon([h['P0'], h['P1'], (h['F1'][0] + h['n1'][0] * .4, h['F1'][1] + h['n1'][1] * .4),
                                    (h['F0'][0] + h['n0'][0] * .4, h['F0'][1] + h['n0'][1] * .4)]).buffer(.25) for h in houses])
 edge = unary_union([LineString(x.exterior.coords) for x in parts(pave_all)] + [LineString(i.coords) for x in parts(pave_all) for i in x.interiors])
-edge = edge.difference(surf_all.buffer(1.0)).difference(front_zone).intersection(TOWN)
+edge = edge.difference(surf_all.buffer(1.0)).difference(front_zone).difference(parks_union.buffer(.6)).intersection(TOWN)
 bwalls = []
 for seg in parts(edge):
     if seg.length > .8:
@@ -579,7 +604,7 @@ occupied = unary_union([gen, pave_all.buffer(1.5)] + [Polygon(b['p']).buffer(2) 
 prepare(occupied)
 random.seed(11)
 tries = 0
-while len(trees2) < 330 and tries < 30000:
+while len(trees2) < 240 and tries < 30000:
     tries += 1
     p = Point(random.uniform(-245, 245), random.uniform(-210, 270))
     if occupied.contains(p) or any(math.dist(t, (p.x, p.y)) < 6.5 for t in trees2):
@@ -590,7 +615,7 @@ for t in trees:
         trees2.append(t)
 
 town = {'houses': town_houses, 'plots': town_plots, 'fences': fences, 'walls': bwalls, 'sheds': sheds, 'bollards': bollards,
-        'poles': poles, 'wires': wires, 'shops': shops, 'roadPoly': poly_out(deco_surf), 'pavePoly': poly_out(deco_pave)}
+        'poles': poles, 'wires': wires, 'shops': shops, 'roadPoly': poly_out(deco_surf), 'pavePoly': poly_out(deco_pave), 'parking': poly_out(parks_union.simplify(.1))}
 print('town: %d houses, %d plots, %d fences, %d walls, %d sheds, %d poles, %d wires, %d kept osm, %d trees, shops %s' % (
     len(town_houses), len(town_plots), len(fences), len(bwalls), len(sheds), len(poles), len(wires), len(kept), len(trees2), shops), file=sys.stderr)
 
