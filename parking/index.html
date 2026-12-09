@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/meta.css">
 <script type="importmap">{"imports":{"three":"./js/lib/three.module.min.js"}}</script>
 </head>
 <body>
@@ -55,19 +56,48 @@
 
 <!-- Title menu -->
 <div id="menu" class="screen hidden">
+  <div class="mtop">
+    <div class="rankchip" id="mRank" title="Your rank">
+      <div class="rk-badge"><small>LV</small><b id="mLv">1</b></div>
+      <div class="rk-body"><div class="rk-title" id="mRankT">Learner Driver</div><div class="xpbar"><i id="mXp"></i></div><div class="rk-xp" id="mXpT">0 / 200 XP</div></div>
+    </div>
+    <div class="mtop-r">
+      <button id="mDaily" class="dailychip" aria-label="Daily bonus"><span class="gift">🎁</span><span id="mDailyT">Daily</span></button>
+      <div class="coinpill" id="mWallet"><span class="coin">£</span><b id="mCoinN">0</b></div>
+    </div>
+  </div>
   <div class="logo"><span class="l1">KERB YOUR</span><span class="l2">ENTHUSIASM</span><span class="tag">Musical parking spaces · St Albans AL3</span></div>
-  <div class="picker">
+  <div class="mspace"></div>
+  <div class="garage">
     <button id="pPrev" class="arrowbtn" aria-label="Previous car">‹</button>
-    <div class="pick"><div id="pName">The School-Run Tank</div><div id="pDesc">Massive. Slow to turn. Wins arguments.</div><div class="stats" id="pStats"></div></div>
+    <div class="pick" id="pCard">
+      <div class="pk-top"><span id="pTag" class="pk-tag">IN YOUR GARAGE</span><span id="pIdx" class="pk-idx">1/9</span></div>
+      <div id="pName">The School-Run Tank</div>
+      <div id="pDesc">Massive. Slow to turn. Wins arguments.</div>
+      <div class="stats" id="pStats"></div>
+      <div class="pk-foot" id="pFoot"></div>
+      <div class="pk-dots" id="pDots"></div>
+    </div>
     <button id="pNext" class="arrowbtn" aria-label="Next car">›</button>
   </div>
   <button id="bPlay" class="big">PLAY</button>
-  <div class="row">
+  <div class="missions" id="mMissions"></div>
+  <div class="row mutil">
     <button id="bHow" class="small">How to play</button>
     <button id="bCredits" class="small">Credits</button>
     <button id="bMute" class="small">Sound: on</button>
   </div>
   <div class="best" id="best"></div>
+  <div id="dailyPop" class="mpop hidden" role="dialog" aria-label="Daily bonus">
+    <div class="mpop-card">
+      <div class="dp-ribbon">DAILY BONUS</div>
+      <div class="dp-streak" id="dpStreak">Day 1</div>
+      <div class="dp-days" id="dpDays"></div>
+      <button id="dpClaim" class="big">CLAIM</button>
+      <div class="dp-note" id="dpNote"></div>
+    </div>
+  </div>
+  <div id="flyLayer" class="flylayer"></div>
 </div>
 
 <div id="how" class="screen panel hidden">
@@ -96,15 +126,38 @@
 </div>
 
 <div id="result" class="screen panel hidden">
-  <div id="resIcon"></div>
-  <h2 id="resTitle">You're out!</h2>
-  <p id="resText"></p>
-  <div id="resStats"></div>
-  <button id="bAgain" class="big">PLAY AGAIN</button>
-  <div class="row">
-    <button id="bWatch" class="small">Watch the rest</button>
-    <button id="bMenu" class="small">Menu</button>
+  <div class="res-l">
+    <div class="res-head">
+      <div id="resIcon">P</div>
+      <div class="res-ht"><h2 id="resTitle">You're out!</h2><p id="resText"></p></div>
+    </div>
+    <div class="res-score card">
+      <div id="rLines" class="res-lines"></div>
+      <div class="res-total"><span>SCORE</span><em id="rBest" class="beststamp hidden">NEW BEST!</em><b id="rScore">0</b></div>
+      <div class="res-sub" id="rSub"></div>
+    </div>
+    <div class="res-cta">
+      <button id="bAgain" class="big huge">PLAY AGAIN</button>
+      <div class="row">
+        <button id="bWatch" class="small">Watch the rest</button>
+        <button id="bMenu" class="small">Menu</button>
+      </div>
+    </div>
   </div>
+  <div class="res-r">
+    <div class="res-prog card">
+      <div class="res-bank"><span class="coin big-coin">£</span><div class="res-bank-m"><small>COINS BANKED</small><b id="rBank">+0</b><div class="res-bank-l" id="rBankL"></div></div><div class="coinpill res-wallet" id="rWallet"><span class="coin">£</span><b id="rCoinN">0</b></div></div>
+      <div class="res-xp">
+        <div class="rk-badge" id="rBadge"><small>LV</small><b id="rLv">1</b></div>
+        <div class="rk-body"><div class="rk-title"><span id="rRankT">Learner Driver</span><em id="rXpGain">+0 XP</em></div><div class="xpbar xl"><i id="rXp"></i></div></div>
+      </div>
+    </div>
+    <div class="res-miss card"><div class="cardh">MISSIONS</div><div id="rMissions"></div></div>
+    <div class="res-nudge hidden" id="rNudge"></div>
+  </div>
+  <div id="resStats" hidden></div>
+  <div id="lvlPop" class="lvlpop hidden"><div class="lp-in"><small>LEVEL UP!</small><b id="lpLv">2</b><span id="lpTitle">Learner Driver</span><em id="lpCoins">+£60</em></div></div>
+  <div id="rFly" class="flylayer"></div>
 </div>
 
 <div id="fatal" class="screen panel hidden"><h2>Oh no</h2><p id="fatalTxt"></p></div>
