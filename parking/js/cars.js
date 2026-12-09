@@ -145,7 +145,7 @@ export class Residents {
       const r = a.W / 2 * .86, n = 3, fx = Math.cos(a.h), fy = Math.sin(a.h), sx = a.sl.x + Math.cos(a.sl.h) * a.shift, sy = a.sl.y + Math.sin(a.sl.h) * a.shift;
       for (let k = 0; k < n; k++) {
         const t = (k / (n - 1) - .5) * (a.L - 2 * r);
-        const c = { x: sx + fx * t, y: sy + fy * t, r };
+        const c = { x: sx + fx * t, y: sy + fy * t, r, a };
         const key = Math.floor(c.x / C) + ',' + Math.floor(c.y / C);
         if (!this.hash.has(key)) this.hash.set(key, []); this.hash.get(key).push(c);
       }
@@ -178,6 +178,9 @@ export class Car {
     this.offs = [-(this.L / 2 - r), 0, this.L / 2 - r];
     this.wheelbase = this.L * .62;
     this.mass = spec.stats.mass;
+    // v2 fun state: boost (espresso / mini-turbo), drift, spin-out, held item
+    this.boostT = 0; this.boostMul = 1; this.spinT = 0; this.spinV = 0; this.clampT = 0;
+    this.canDrift = false; this.drift = false; this.driftHold = 0; this.driftT = 0; this.driftDone = 0; this.item = null;
   }
   get speed() { return this.vx * Math.cos(this.h) + this.vy * Math.sin(this.h); }
   circles() { const fx = Math.cos(this.h), fy = Math.sin(this.h); return this.offs.map(t => ({ x: this.x + fx * t, y: this.y + fy * t, r: this.r })); }
@@ -187,21 +190,30 @@ export class Car {
   physics(dt, ctl) {
     const st = this.stats, fx = Math.cos(this.h), fy = Math.sin(this.h);
     let vf = this.vx * fx + this.vy * fy, vl = this.vx * -fy + this.vy * fx;
-    const vmax = st.speed, accel = st.accel;
+    const boosting = this.boostT > 0; if (boosting) this.boostT -= dt;
+    const vmax = st.speed * (boosting ? this.boostMul : 1), accel = st.accel * (boosting ? 2.2 : 1);
     let a = 0;
-    if (ctl.throttle > 0) a = accel * ctl.throttle * Math.max(0, 1 - vf / vmax) + (vf < 0 ? 14 : 0);
+    if (ctl.throttle > 0 || (boosting && !ctl.brake && ctl.throttle >= 0)) a = accel * Math.max(boosting ? .8 : 0, ctl.throttle) * Math.max(0, 1 - vf / vmax) + (vf < 0 ? 14 : 0);
     else if (ctl.throttle < 0) a = vf > .5 ? -16 : accel * .7 * ctl.throttle * Math.max(0, 1 + vf / (vmax * .45));
     else a = -Math.sign(vf) * Math.min(Math.abs(vf) / dt, 4);
     if (ctl.brake) a = -Math.sign(vf) * Math.min(Math.abs(vf) / dt, 20 * ctl.brake);
     vf += a * dt; vf -= vf * .08 * dt;
-    const maxSteer = st.turn * (1 - Math.min(.55, Math.abs(vf) / 40));
+    // drift: hold a hard turn at speed -> the back steps out; let go for a mini-turbo (main.js reads driftDone)
+    if (this.canDrift) {
+      const hard = Math.abs(ctl.steer) > .72 && vf > 8.5 && ctl.throttle > .2;
+      if (hard) { this.driftHold += dt; if (this.driftHold > .22) this.drift = true; }
+      else { if (this.drift && (Math.abs(ctl.steer) < .45 || vf < 5)) { this.driftDone = this.driftT; this.drift = false; this.driftT = 0; } if (!this.drift) this.driftHold = 0; }
+      if (this.drift) { this.driftT += dt; if (vf < 5) { this.driftDone = this.driftT; this.drift = false; this.driftT = 0; } }
+    }
+    const maxSteer = st.turn * (1 - Math.min(.55, Math.abs(vf) / 40)) * (this.drift ? 1.22 : 1);
     this.steer += (ctl.steer * maxSteer - this.steer) * Math.min(1, dt * 10);
     this.yawRate = vf * Math.tan(this.steer) / this.wheelbase;
+    if (this.spinT > 0) { this.spinT -= dt; this.yawRate += this.spinV; this.spinV *= Math.exp(-2.2 * dt); }
     this.h = wrap(this.h + this.yawRate * dt);
     // re-express velocity in the new frame -> lateral slip appears; grip eats it
     const vx = fx * vf - fy * vl, vy = fy * vf + fx * vl, nfx = Math.cos(this.h), nfy = Math.sin(this.h);
     vf = vx * nfx + vy * nfy; vl = vx * -nfy + vy * nfx;
-    const grip = 7.5;
+    const grip = this.spinT > 0 ? 2 : this.drift ? 3.4 : 7.5;
     vl *= Math.exp(-grip * dt);
     this.slide = Math.abs(vl);
     this.vx = nfx * vf - nfy * vl; this.vy = nfy * vf + nfx * vl;
@@ -268,12 +280,12 @@ export class AIDriver {
     }
     const want = Math.atan2(tgt.y - c.y, tgt.x - c.x), da = wrap(want - c.h);
     // speed target
-    let vmax = this.mode === 'cruise' ? this.p.cruise : this.p.race + (game.timer < 20 ? 2.5 : 0);
+    let vmax = this.mode === 'cruise' ? this.p.cruise + (this.aggro ? 1 : 0) : this.p.race + (game.timer < 20 ? 2.5 : 0) + (this.aggro ? 1.5 : 0);
     const far = this.path[Math.min(this.path.length - 1, this.idx + 7)], fa = Math.abs(wrap(Math.atan2(far.y - c.y, far.x - c.x) - c.h));
     if (fa > .45) vmax *= Math.max(.35, 1 - (fa - .45));
     if (this.mode === 'seek') {
       const end = this.path[this.path.length - 1], dEnd = Math.hypot(end.x - c.x, end.y - c.y);
-      if (dEnd < 22) vmax = Math.min(vmax, 2.2 + dEnd * .45);
+      if (dEnd < 22) vmax = Math.min(vmax, 4.6 + dEnd * .42); // snap-park assist takes over inside 7 m
     }
     // don't drive into the car in front
     for (const o of game.cars) {

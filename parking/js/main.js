@@ -5,10 +5,14 @@ import { Garage, Residents, Car, AIDriver, K, wrap } from './cars.js';
 import { Audio } from './audio.js';
 import * as TX from './textures.js';
 import { FX } from './fx.js';
+import { Toys, ITEMS, ITEM_KEYS } from './items.js';
+import { Juice, rivalLine } from './juice.js';
+import { progress } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const pev = (type, data) => { try { progress.event(type, data); } catch (e) { console.warn('progress.event failed', type, e); } }; // hooks for progress.js
 const store = {
   get(k, d) { try { const v = localStorage.getItem('kye_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('kye_' + k, JSON.stringify(v)); } catch { } },
@@ -31,6 +35,12 @@ const RIVALS = [
   { name: 'The Vicar', role: 'van', colour: 'crimson', stats: { speed: 13, accel: 7, turn: .58, mass: 1.4 }, p: { cruise: 8.5, race: 13, react: [.5, 1.1] } },
   { name: 'Barbara', role: 'hatch', colour: 'pink', stats: { speed: 15, accel: 9, turn: .62, mass: 1.0 }, p: { cruise: 9.5, race: 14.5, react: [.35, .8] } },
 ];
+// v2 tuning
+const SCRAMBLE_T = 35, LAST_SPACE_T = 18, PARKED_CLAMP_T = 10, WATCH_T = 14; // scramble timers (sim seconds)
+const FF_DELAY = 1.5, FF_SCALE = 3, SLOWMO_T = .35, SLOWMO_SCALE = .3;       // fast-forward / slow-mo (real seconds)
+const SNAP_R = 4, SNAP_V = 10, AI_SNAP_R = 7, AI_SNAP_V = 8, SNAP_T = .35;    // snap-park assist
+const WARDEN_FINE = 50, SURVIVE_PTS = 100, WIN_PTS = 1000;
+const C_BRAKE = { throttle: 0, steer: 0, brake: 1 }, C_SPIN = { throttle: 0, steer: 0, brake: .25 };
 const CSS_COL = { black: '#222', white: '#f4f4f4', royal_blue: '#2f5bd8', orange: '#ff8a2a', red: '#e8402f', lavender: '#b9a6ff', yellow: '#ffd23f', bright_yellow: '#ffe14d', crimson: '#b0213a', pink: '#ff7fbf', silver: '#c0c4cc' };
 
 class Game {
@@ -69,13 +79,24 @@ class Game {
     await this.audio.prefetch(p => prog(.5 + p * .45));
     this.audio.onSub = (t, d, who) => this.subtitle(t, who);
     this.buildBays();
+    this.toys = new Toys(S, this.garage, this.world, this.residents);
+    this.juice = new Juice(this.camera);
+    this.flying = []; this.ff = 1; this.ffWait = 0; this.slowT = 0; this.score = 0; this.scoreShown = 0; this.coinsThisGame = 0; this.metrics = { parkToResolve: [], rounds: 0 };
     this.buildMinimap();
     this.setupInput();
     this.setupUI();
+    this.warmShaders();
     prog(1, 'Ready. Mind the bollards.');
     $('bTune').classList.remove('hidden');
     this.state = 'attract'; this.attract();
     this.clock = new THREE.Clock(); this.loop();
+  }
+  warmShaders() { // compile every material we'll ever show now, not mid-game
+    try {
+      this.toys.warm(true); this.bayObjs.forEach(b => { b.g.visible = true; b.glow.visible = b.beam.visible = b.p.visible = true; });
+      this.renderer.compile(this.scene, this.camera);
+    } catch (e) { console.warn('warm-up compile failed', e); }
+    this.toys.warm(false); this.bayObjs.forEach(b => b.g.visible = false);
   }
   resize() {
     const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false);
@@ -151,11 +172,16 @@ class Game {
   // ------------------------------------------------------------------ input
   setupInput() {
     this.keys = {}; this.stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 }; this.revBtn = false;
-    addEventListener('keydown', e => { this.keys[e.code] = true; if (e.code === 'Space' && this.playing()) this.honk(this.player); if (e.code === 'Escape' || e.code === 'KeyP') this.togglePause(); });
+    addEventListener('keydown', e => {
+      this.keys[e.code] = true; if (this.introSkip && !e.repeat) this.skipIntro();
+      if ((e.code === 'Space' || e.code === 'KeyE') && !e.repeat) this.itemOrHonk();
+      if (e.code === 'Escape' || e.code === 'KeyP') this.togglePause();
+    });
     addEventListener('keyup', e => { this.keys[e.code] = false; });
     const stickEl = $('stick'), knob = $('knob');
     addEventListener('pointerdown', e => {
       if (this.audio?.ctx && this.audio.ctx.state !== 'running') this.audio.ctx.resume();
+      if (this.introSkip && !e.target.closest('button') && !this.paused) this.skipIntro();
       if (!this.playing() || e.target.closest('button')) return;
       if (e.clientX > innerWidth * .72 && e.clientY > innerHeight * .55) return; // button zone
       this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
@@ -176,7 +202,8 @@ class Game {
       for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => { el.classList.remove('on'); on(false); });
     };
     hold($('bRev'), v => this.revBtn = v);
-    hold($('bHorn'), v => { if (v && this.playing()) this.honk(this.player); });
+    hold($('bItem'), v => { if (v) this.itemOrHonk(); });
+    $('bFF').addEventListener('pointerdown', e => { e.preventDefault(); this.startFF(); });
     document.addEventListener('visibilitychange', () => { this.resetInput(); if (document.hidden && this.playing()) this.togglePause(true); });
     addEventListener('blur', () => this.resetInput());
   }
@@ -319,12 +346,13 @@ class Game {
     const pc = PLAYER_CARS[this.pickIdx];
     this.spawnCars([{ ...pc, name: 'YOU', isPlayer: false, p: { cruise: 9, race: 13, react: [.3, .6] } }, ...RIVALS.slice(0, 7).map(r => ({ ...r }))]);
     this.cars.forEach(c => c.label.visible = false);
-    this.player = null; this.bays = []; this.showBays(); this.removeHazards();
+    this.player = null; this.bays = []; this.showBays(); this.removeHazards(); this.resetFun();
     this.residents.setOpen(new Set());
     this.attractCar = this.cars[0];
     $('hud').classList.add('hidden');
   }
   toMenu() {
+    if (this.player && this.stats && !this._ended) this.emitEnd(false, true); // quitting mid-game still banks coins
     clearTimeout(this._roundT); this.audio.ctx?.resume();
     this.show('menu'); this.attract();
     this.audio.stopMusic(); this.audio.playMusic(this.audio.track('menu', 0), { loop: true, vol: .6 }); this.audio.engineSet(0, false);
@@ -336,7 +364,11 @@ class Game {
     const pc = PLAYER_CARS[this.pickIdx];
     const rivals = RIVALS.filter(r => r.role !== pc.role || r.colour !== pc.colour).sort(() => Math.random() - .5).slice(0, 7);
     this.spawnCars([{ ...pc, name: 'You', isPlayer: true }, ...rivals.map(r => ({ ...r }))]);
-    this.round = 0; this.stats = { bumps: 0, rounds: 0, start: performance.now() };
+    this.round = 0; this.stats = { bumps: 0, rounds: 0, start: performance.now(), parks: 0, styles: 0, steals: 0, coins: 0, items: 0, itemHits: 0, pickups: 0, alarms: 0, drifts: 0, fines: 0, bestCombo: 0 };
+    this.score = this.scoreShown = 0; this.coinsThisGame = 0; this.combo = 0; this.comboT = 9; this._ended = false; this._ffSaid = 0;
+    $('score').textContent = '0'; $('coinsLbl').textContent = '£0'; $('combo').classList.add('hidden');
+    this.player.canDrift = true; this.resetFun(); this.updateItemBtn();
+    pev('game_start', { carId: pc.id });
     this.trackOrder = (this.audio.am.music?.round || []).map((_, i) => i).sort(() => Math.random() - .5);
     this.audio.stopMusic(); this.audio.engineStart();
     this.renderRivals();
@@ -358,7 +390,8 @@ class Game {
   }
   nextRound(first = false) {
     this.round++; const alive = this.alive(), n = alive.length - 1;
-    this.state = 'countdown'; this.removeHazards();
+    this.state = 'countdown'; this.removeHazards(); this.resetRound();
+    this.aggro = alive.length <= 4; // the final three rounds get spicy
     // unpark everyone onto the road
     for (const c of alive) {
       if (c.state === 'parked' || c.state === 'parking') {
@@ -366,8 +399,13 @@ class Game {
         const tx = p.tx * dir, ty = p.ty * dir;
         c.place(p.x - ty * 1.05, p.y + tx * 1.05, Math.atan2(ty, tx));
       }
-      c.state = 'drive'; c.bay = null; c.clamped = 0; c.still = 0; c.ai?.setCruise();
+      c.state = 'drive'; c.bay = null; c.clampT = 0; c.still = 0; c.spinT = 0; c.boostT = 0; c.drift = false; c.driftT = 0; c.driftDone = 0; c.ai?.setCruise();
+      if (c.ai) c.ai.aggro = this.aggro;
     }
+    // toys for the music phase: coin lines near the player, mystery boxes around the block
+    const P = this.player && this.player.state !== 'out' ? this.player : null;
+    this.toys.clearCoins(); if (P) this.toys.layCoins(P.x, P.y, 6);
+    this.toys.layBoxes(alive.length <= 3 ? 4 : 5, alive);
     this.bays = this.chooseBays(n);
     this.residents.setOpen(new Set(this.bays.map(b => b.id)));
     this.showBays();
@@ -376,6 +414,8 @@ class Game {
     $('countLbl').textContent = `${alive.length} cars · ${n} space${n > 1 ? 's' : ''}`;
     this.setPhase('GET READY', '');
     this.timer = 0; this.warned = false;
+    this.cdStarted = false;
+    if (first) { this.introSkip = true; $('skipHint').classList.remove('hidden'); }
     const go = async () => {
       let wait = 0;
       if (first) {
@@ -388,14 +428,20 @@ class Game {
     };
     go();
   }
-  countdown() {
+  skipIntro() {
+    if (!this.introSkip) return; this.introSkip = false; $('skipHint').classList.add('hidden');
     if (this.state !== 'countdown') return;
-    let k = 3;
+    this.audio.stopVoice(); clearTimeout(this._roundT); this.countdown();
+  }
+  countdown() {
+    if (this.state !== 'countdown' || this.cdStarted) return;
+    this.cdStarted = true; this.introSkip = false; $('skipHint').classList.add('hidden');
+    let k = 3; const tickMs = this.round === 1 ? 800 : 650;
     const tick = () => {
       if (this.state !== 'countdown') return;
       if (this.paused) { this._roundT = this.after(tick, 300); return; }
       const voice = this.round === 1 && this.audio.has('count_go');
-      if (k > 0) { this.banner(String(k), '', .8); voice ? this.audio.say('count_' + k, { priority: 3 }) : this.audio.sfx('countdown_beep'); k--; this._roundT = this.after(tick, 800); }
+      if (k > 0) { this.banner(String(k), '', .8); voice ? this.audio.say('count_' + k, { priority: 3 }) : this.audio.sfx('countdown_beep'); k--; this._roundT = this.after(tick, tickMs); }
       else { this.banner('DRIVE!', 'grn', .9); voice ? this.audio.say('count_go', { priority: 3 }) : this.audio.sfx('go_beep'); this.startMusic(); }
     };
     tick();
@@ -406,21 +452,39 @@ class Game {
     const t = list.length ? list[this.trackOrder[(this.round - 1) % list.length]] : null;
     this.audio.playMusic(t, { offset: t ? rand(0, t.startMax || 0) : 0, vol: .85 });
     $('np').textContent = t ? `${t.title} – ${t.artist}` : 'Kerbside FM'; $('eq').classList.remove('off'); $('onair').classList.remove('off');
-    this.musicLeft = this.round === 1 ? rand(20, 30) : rand(12, 27);
+    // pacing: 12-18 s first time, then 8-15 s getting shorter as the rounds go on
+    this.musicLeft = this.round === 1 ? rand(12, 18) : rand(8, Math.max(9.5, 16 - this.round));
+    this.musicT = 0; this.coinT = 0; this.faking = false;
+    this.fakeIn = this.round >= 3 && Math.random() < .22 ? rand(2.5, Math.max(3, this.musicLeft - 2.5)) : -1; // "only joking!"
     this.setPhase('KEEP DRIVING', '');
-    this.chatterAt = this.musicLeft > 17 && Math.random() < .55 ? rand(3, 6) : -1;
+    this.chatterAt = this.musicLeft > 13 && this.fakeIn < 0 && Math.random() < .45 ? rand(3, 5) : -1;
     // hazards from round 2
     if (this.round >= 2 && this.bays.length > 1 && Math.random() < .65) this.spawnHazard(Math.random() < .55 ? 'bin' : 'van');
   }
   stopMusic() {
-    this.state = 'scramble'; this.timer = 60; this._shownT = null;
+    this.state = 'scramble'; this.timer = SCRAMBLE_T; this._shownT = null; this.faking = false; this.scrT = 0; this.scrReal = performance.now();
+    if (!this.player || this.player.state === 'out') { this.timer = WATCH_T; $('bFF').classList.toggle('hidden', !this.watching); }
     this.audio.stopMusic(); this.audio.sfx('record_scratch', { vol: 1 });
-    this.after(() => this.audio.say('music_stop', { priority: 3 }), 350);
+    this.slowT = SLOWMO_T; this.shake = Math.max(this.shake || 0, .5);
+    const fl = $('flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+    this.after(() => this.audio.say('music_stopped_big', { priority: 3 }), 200);
     $('np').textContent = '— music stopped —'; $('eq').classList.add('off'); $('onair').classList.add('off');
-    this.banner('PARK!', 'grn', 1.3); this.setPhase('PARK! PARK! PARK!', 'park');
+    this.banner('MUSIC STOPPED!<small>PARK! PARK! PARK!</small>', 'grn long', 1.5); this.setPhase('PARK! PARK! PARK!', 'park');
     for (const b of this.bays) this.bayObjs[this.bays.indexOf(b)].cones.forEach(c => this.fx.poof(b.x, b.y, 1.2, 0xffffff, 10));
+    this.toys.clearCoins(); this.combo = 0; this._lastMult = 1; $('combo').classList.add('hidden');
     this.showBays();
-    for (const c of this.cars) if (c.ai && c.state === 'drive') { c.ai.react = rand(...c.ai.p.react); c.ai.pending = true; }
+    for (const c of this.cars) if (c.ai && c.state === 'drive') { c.ai.react = rand(...c.ai.p.react) * (this.aggro ? .6 : 1); c.ai.pending = true; }
+  }
+  fakeOut() { // record scratch... then "only joking!"
+    this.faking = true; this.audio.el?.pause(); this.audio.sfx('record_scratch', { vol: 1 });
+    this.banner('MUSIC ST—', 'red', .9); $('eq').classList.add('off'); this.shake = Math.max(this.shake || 0, .3);
+    for (const c of this.cars) if (c.ai && c.state === 'drive' && Math.random() < .6) c.jump = .3; // rivals flinch
+    this.musicLeft += rand(3.5, 6);
+    this.after(() => {
+      if (this.state !== 'music') return; this.faking = false;
+      this.banner('ONLY JOKING!<small>Keep driving!</small>', 'grn', 1.5); this.audio.say('fake_out', { priority: 2 });
+      this.audio.el?.play().catch(() => { }); $('eq').classList.remove('off');
+    }, 1000);
   }
   aiPick(c) {
     const free = this.bays.filter(b => !b.taken);
@@ -476,42 +540,61 @@ class Game {
   update(dt, t) {
     const st = this.state;
     if (st === 'music') {
-      this.musicLeft -= dt;
+      this.musicLeft -= dt; this.musicT += dt;
       if (this.chatterAt > 0 && (this.chatterAt -= dt) <= 0) { this.chatterAt = -1; this.audio.say('chatter', { interrupt: false, priority: 0 }); }
+      if (this.fakeIn > 0 && this.musicT >= this.fakeIn) { this.fakeIn = -1; this.fakeOut(); }
       if (this.musicLeft <= 0) this.stopMusic();
+      else if ((this.coinT += dt) > 2.5) { // keep a few coin lines ahead of the player
+        this.coinT = 0; const P = this.player;
+        if (P && P.state === 'drive' && this.toys.cn < 32) this.toys.layCoins(P.x + Math.cos(P.h) * 40, P.y + Math.sin(P.h) * 40, 2, 0, 90);
+      }
     }
     if (st === 'scramble') {
-      this.timer -= dt;
+      this.timer -= dt; this.scrT += dt;
       const sec = Math.max(0, Math.ceil(this.timer));
-      if (sec !== this._shownT) { this._shownT = sec; $('phaseLbl').textContent = this.player?.state === 'parked' ? 'PARKED ✓' : sec <= 25 ? `PARK! ${sec}s` : 'PARK! PARK! PARK!'; }
+      if (sec !== this._shownT) {
+        this._shownT = sec; const ps = this.player?.state;
+        $('phaseLbl').textContent = ps === 'parked' || ps === 'parking' ? `PARKED ✓ ${sec}s` : sec <= 20 ? `PARK! ${sec}s` : 'PARK! PARK! PARK!';
+      }
       if (this.timer <= 0) this.resolve();
     }
-    const frozen = st === 'countdown' || st === 'attract' && false;
+    const frozen = st === 'countdown';
     // controls
     for (const c of this.cars) {
       if (c.state === 'out') { this.updateOut(c, dt); continue; }
       if (c.state === 'parked') { c.vx = c.vy = 0; continue; }
       if (c.state === 'parking') { this.updateParking(c, dt); continue; }
       let ctl;
-      if (frozen) ctl = { throttle: 0, steer: 0, brake: 1 };
-      else if (c.clampT > 0) { c.clampT -= dt; ctl = { throttle: 0, steer: 0, brake: 1 }; }
+      if (frozen) ctl = C_BRAKE;
+      else if (c.clampT > 0) { c.clampT -= dt; ctl = C_BRAKE; }
+      else if (c.spinT > 0) ctl = C_SPIN;
       else if (c.isPlayer && !c.ai) ctl = this.playerControl(dt);
       else ctl = c.ai.control(dt, this);
       c.physics(dt, ctl);
-      if (c.isPlayer) this.audio.engineSet(c.speed, true);
+      if (c.isPlayer) { this.audio.engineSet(c.speed, true); this.driftTick(c); }
     }
     this.collide(dt);
     // keep-moving rule & claims
     for (const c of this.cars) {
       if (c.state !== 'drive') continue;
-      if (st === 'music' && c.isPlayer) {
-        c.still = Math.abs(c.speed) < 1.2 ? c.still + dt : 0;
-        $('warn').classList.toggle('hidden', c.still < 2.2);
-        if (c.still > 2.2 && !this.warned) { this.warned = true; this.audio.say(Math.random() < .5 ? 'cheat' : 'hazard_warden', { interrupt: false }); }
-        if (c.still > 5) { c.still = 0; c.clampNext = true; this.banner('CLAMPED!', 'red', 1.4); this.audio.sfx('warden_whistle'); }
+      if (st === 'music' && c.isPlayer && !c.ai) {
+        c.still = Math.abs(c.speed) < 1.2 && !(c.clampT > 0) ? c.still + dt : 0;
+        $('warn').classList.toggle('hidden', c.still < 2);
+        if (c.still > 2 && !this.warned) { this.warned = true; this.audio.say(Math.random() < .5 ? 'cheat' : 'hazard_warden', { interrupt: false }); }
+        if (c.still > 4) { // the warden fines you (a fun penalty, not a lecture)
+          c.still = 0; this.stats.fines++; this.audio.sfx('whistle_warden');
+          this.addScore(-WARDEN_FINE, c.x, c.y, 'WARDEN FINE!'); this.banner('FINED!<small>Keep moving!</small>', 'red', 1.2);
+        }
       } else if (c.isPlayer) $('warn').classList.add('hidden');
       if (st === 'scramble') this.tryClaim(c);
     }
+    // coins, boxes, items
+    if (st === 'music') this.coinTick(dt); else this.comboT += dt;
+    if (st === 'music' || st === 'scramble') {
+      this.boxTick();
+      for (const c of this.cars) if (c.ai && c.item) this.aiItem(c, dt);
+    }
+    this.updateCones(dt); this.updateFlying(dt);
     // bin
     if (this.bin) this.updateBin(dt);
     if (this.van) this.van.lights.intensity = (Math.sin(t * 9) > 0 ? 25 : 0);
@@ -532,66 +615,138 @@ class Game {
       }
     }
   }
+  // SNAP PARK: close to a free space and slow enough -> you're in. AIs get a bigger assist for their target.
   tryClaim(c) {
-    if (c.isPlayer && c.clampNext) { c.clampNext = false; c.clampT = 2.5; }
+    const sp = Math.abs(c.speed); if (sp >= SNAP_V) return;
+    const tgt = c.ai?.target;
     for (const b of this.bays) {
       if (b.taken || b.blockedByBin) continue;
-      const dx = c.x - b.x, dy = c.y - b.y, fx = Math.cos(b.h), fy = Math.sin(b.h);
-      const lon = Math.abs(dx * fx + dy * fy), lat = Math.abs(-dx * fy + dy * fx);
-      if (lon < 2.8 && lat < 1.7 && Math.abs(c.speed) < 6) { this.claim(c, b); return; }
+      const dx = c.x - b.x, dy = c.y - b.y; if (dx > 7 || dx < -7 || dy > 7 || dy < -7) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < SNAP_R || (b === tgt && d < AI_SNAP_R && sp < AI_SNAP_V)) { this.claim(c, b); return; }
     }
   }
-  claim(c, b) {
+  claim(c, b, forced = false) {
+    const spd = Math.abs(c.speed), firstIn = !this.bays.some(x => x.taken);
+    // a rival who was heading for this space and is close gets robbed
+    let victim = null, vd = 12;
+    if (!forced) for (const o of this.cars) {
+      if (o === c || o.state !== 'drive') continue;
+      const aim = o.ai ? o.ai.target === b : this.playerTarget === b, d = Math.hypot(o.x - b.x, o.y - b.y);
+      if (aim && d < vd) { vd = d; victim = o; }
+    }
+    const rev = c.speed < -.8, slide = !!(c.drift || c.driftT > 0 || c.slide > 2);
     b.taken = c; c.bay = b; c.state = 'parking'; c.parkT = 0;
+    c.parkDur = forced ? Math.min(.9, SNAP_T + Math.hypot(b.x - c.x, b.y - c.y) / 60) : SNAP_T;
     c.from = { x: c.x, y: c.y, h: c.h };
     const alt = wrap(b.h + Math.PI); c.toH = Math.abs(wrap(b.h - c.h)) < Math.abs(wrap(alt - c.h)) ? b.h : alt;
-    c.vx = c.vy = 0;
+    c.vx = c.vy = 0; c.drift = false; c.driftT = 0; c.driftDone = 0; c.boostT = 0; c.spinT = 0; c.clampT = 0;
     this.showBays();
     this.fx.poof(b.x, b.y, 1.5, 0x36ff8f, 16);
-    if (c.isPlayer) {
-      this.audio.sfx('park_ding'); this.audio.say('player_parked', { priority: 2 }); this.banner('PARKED!', 'grn', 1.4); this.setPhase('PARKED ✓', 'park');
-      this.audio.engineSet(0, false);
-    } else {
-      const d = this.player ? Math.hypot(c.x - this.player.x, c.y - this.player.y) : 99;
+    const left = this.bays.filter(x => !x.taken).length;
+    if (c === this.player) this.playerParked(c, b, { forced, victim, firstIn, last: left === 0, spd, rev, slide });
+    else {
+      const d = this.distToPlayer(c);
       this.audio.sfx('park_ding', { vol: Math.max(.15, .6 - d / 120), rate: 1.15 });
+      if (victim && victim === this.player) {
+        this.juice.bubble(c, rivalLine(c.name, 'steal')); this.audio.say('stolen', { interrupt: false, priority: 2 });
+        this.juice.pop(b.x, b.y, 'STOLEN!', 'neg', 3, 1.4);
+      } else if (!forced && d < 45 && Math.random() < .3) this.juice.bubble(c, rivalLine(c.name, 'steal'));
+      if (victim && !victim.isPlayer && Math.random() < .5) this.juice.bubble(victim, rivalLine(victim.name, 'stolen'));
     }
     this.renderRivals();
-    const left = this.bays.filter(x => !x.taken).length;
     $('countLbl').textContent = left ? `${left} space${left > 1 ? 's' : ''} left!` : 'All spaces gone!';
-    if (left === 1) this.timer = Math.min(this.timer, 25);
+    if (left === 1) this.timer = Math.min(this.timer, LAST_SPACE_T);
     if (!left) this.after(() => this.resolve(), 600);
   }
+  playerParked(c, b, o) {
+    if (!o.forced) this._parkedAt = performance.now();
+    this.timer = Math.min(this.timer, PARKED_CLAMP_T); // issue 3: never wait long once you're in
+    const lines = [], styles = [];
+    const add = (key, name, pts) => { lines.push([name, pts]); styles.push(key); };
+    if (o.forced) add('squeeze', 'SQUEEZED IN', 50);
+    else {
+      add('snap', 'SNAP PARK!', 100);
+      if (o.slide) add('handbrake', 'HANDBRAKE PARK', 300);
+      if (o.rev) add('reverse', 'REVERSE PARK', 200);
+      if (o.victim) add('stolen', 'STOLEN!', 250);
+      if (o.last) add('last', 'LAST SPACE!', 400);
+      if (o.firstIn) add('first', 'FIRST IN!', 150);
+      if (o.spd > 5.5) add('speed', 'HOT ENTRY', Math.round(o.spd * 2) * 10);
+    }
+    const pts = lines.reduce((s, l) => s + l[1], 0);
+    this.addScore(pts); // the style stack shows the points
+    this.juice.styles(lines);
+    lines.forEach((_, i) => this.after(() => this.audio.sfx('style_bonus', { vol: .6, rate: 1 + i * .12 }), 150 + i * 220));
+    this.audio.sfx('park_ding');
+    this.audio.say(o.slide && !o.forced ? 'handbrake_park' : o.victim ? 'stolen' : 'player_parked', { priority: 2 });
+    this.setPhase('PARKED ✓', 'park'); this.audio.engineSet(0, false);
+    if (o.victim) { this.juice.bubble(o.victim, rivalLine(o.victim.name, 'stolen')); this.stats.steals++; pev('steal'); }
+    this.stats.parks++; this.stats.styles += Math.max(0, styles.length - 1);
+    pev('park', { styles, points: pts, round: this.round });
+    if (!o.forced) { $('bFF').classList.remove('hidden'); $('hint').style.opacity = 0; }
+  }
   updateParking(c, dt) {
-    c.parkT = Math.min(1, c.parkT + dt * 2.2); const k = c.parkT * c.parkT * (3 - 2 * c.parkT);
+    c.parkT = Math.min(1, c.parkT + dt / (c.parkDur || SNAP_T));
+    const u = c.parkT - 1, k = 1 + 2.3 * u * u * u + 1.3 * u * u; // ease-out-back: slides in with a little overshoot
     c.x = c.from.x + (c.bay.x - c.from.x) * k; c.y = c.from.y + (c.bay.y - c.from.y) * k; c.h = c.from.h + wrap(c.toH - c.from.h) * k;
-    if (c.parkT >= 1) c.state = 'parked';
+    if (c.parkT >= 1) {
+      c.state = 'parked'; c.x = c.bay.x; c.y = c.bay.y; c.h = c.toH; c.jump = .4; // suspension bounce
+      const mine = c === this.player, d = this.distToPlayer(c);
+      this.fx.snap(c.x, c.y, mine);
+      this.audio.sfx('snap_park', { vol: mine ? 1 : Math.max(.1, .5 - d / 100) });
+      if (mine) this.shake = Math.max(this.shake || 0, .35);
+      this.renderRivals();
+    }
   }
   resolve() {
     if (this.state !== 'scramble') return;
+    // time's up: the closest unparked cars take whatever spaces are left; whoever's still driving is out
+    const free = this.bays.filter(b => !b.taken && !b.blockedByBin), un = this.cars.filter(c => c.state === 'drive');
+    const forced = Math.min(free.length, un.length);
+    this.metrics.scr = this.metrics.scr || [];
+    if (this.metrics.scr.length > 200) this.metrics.scr.shift();
+    this.metrics.scr.push({ r: this.round, sim: +this.scrT.toFixed(1), real: +((performance.now() - this.scrReal) / 1000).toFixed(1), forced, pState: this.player?.state });
+    if (free.length && un.length) {
+      const pairs = [];
+      for (const b of free) for (const c of un) pairs.push([Math.hypot(c.x - b.x, c.y - b.y), b, c]);
+      pairs.sort((a, b) => a[0] - b[0]);
+      for (const [, b, c] of pairs) if (!b.taken && c.state === 'drive') this.claim(c, b, true);
+    }
     this.state = 'resolve';
+    if (this._parkedAt) { this.metrics.parkToResolve.push((performance.now() - this._parkedAt) / 1000); this._parkedAt = 0; }
+    this.metrics.rounds++;
+    $('bFF').classList.add('hidden');
     const losers = this.cars.filter(c => c.state === 'drive');
-    for (const c of losers) { c.state = 'out'; c.outT = 0; c.ai && (c.ai.target = null); this.fx.poof(c.x, c.y, 2, 0xffffff, 20); }
+    for (const c of losers) {
+      c.state = 'out'; c.outT = 0; c.ai && (c.ai.target = null); c.item = null; this.fx.poof(c.x, c.y, 2, 0xffffff, 20);
+      if (!c.isPlayer) this.juice.bubble(c, rivalLine(c.name, 'out'), 2.4);
+    }
     this.audio.sfx('eliminated');
     this.renderRivals();
     const pOut = losers.includes(this.player);
     if (pOut) {
-      this.audio.engineSet(0, false);
+      this.audio.engineSet(0, false); this.updateItemBtn();
       this.banner('NO SPACE!<small>Off to the Park &amp; Ride</small>', 'red', 2.6); this.setPhase('YOU\'RE OUT', 'out');
       this.after(() => this.audio.say('player_out', { priority: 3 }), 500);
       this.stats.place = this.alive().length + 1;
+      pev('eliminated', { round: this.round });
     } else if (losers.length) {
       const names = losers.map(c => c.name).join(' & ');
       this.banner(`${names.toUpperCase()}<small>is off to the Park &amp; Ride</small>`, 'red', 2.4);
       this.after(() => this.audio.say('rival_out', { priority: 2 }), 500);
     }
-    if (!pOut && this.player?.state !== 'out') this.stats.rounds++;
+    if (!pOut && this.player && this.player.state !== 'out' && !this.watching) {
+      this.stats.rounds++; this.addScore(SURVIVE_PTS, this.player.x, this.player.y, 'SURVIVED');
+      pev('round_survived', { round: this.round });
+    }
     const alive = this.alive();
     this.after(() => {
       if (this.state !== 'resolve') return;
-      if (pOut && !this.watching) { this.gameOver(false); return; }
+      if (pOut && !this.watching) { this.endGame(false); return; }
       if (alive.length <= 1) { this.finish(alive[0]); return; }
       this.nextRound();
-    }, 3600);
+    }, 3000);
   }
   finish(winner) {
     this.state = 'over';
@@ -601,9 +756,9 @@ class Game {
       this.after(() => this.audio.say('win', { priority: 3 }), 900);
       this.fx.confetti(winner.x, winner.y);
       store.set('wins', store.get('wins', 0) + 1);
-      this.stats.place = 1;
+      this.stats.place = 1; this.addScore(WIN_PTS, winner.x, winner.y, 'WINNER!', 'big');
     }
-    this.after(() => this.gameOver(won, winner), won ? 2600 : 800);
+    this.after(() => this.endGame(won, winner), won ? 2600 : 800);
   }
   gameOver(won, winner) {
     this.state = 'over';
@@ -672,7 +827,7 @@ class Game {
           const dx = q.x - o.x, dy = q.y - o.y, dd = Math.hypot(dx, dy), m = q.r + o.r;
           if (dd < m && dd > 1e-4) {
             const nx = dx / dd, ny = dy / dd, pen = m - dd; c.x += nx * pen; c.y += ny * pen;
-            const vn = c.vx * nx + c.vy * ny; if (vn < 0) { c.vx -= vn * nx * 1.3; c.vy -= vn * ny * 1.3; this.impact(c, 'static', -vn, o.x + nx * o.r, o.y + ny * o.r); }
+            const vn = c.vx * nx + c.vy * ny; if (vn < 0) { c.vx -= vn * nx * 1.4; c.vy -= vn * ny * 1.4; this.impact(c, o.a ? o : 'static', -vn, o.x + nx * o.r, o.y + ny * o.r); }
           }
         }
       }
@@ -691,7 +846,7 @@ class Game {
         if (mb < 1e3) { b.x -= nx * pen * wb; b.y -= ny * pen * wb; }
         const rv = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
         if (rv < 0) {
-          const jimp = -(1.35) * rv / (1 / ma + 1 / mb);
+          const jimp = -(1.6) * rv / (1 / ma + 1 / mb) + (rv < -1.5 ? 1.2 / (1 / ma + 1 / mb) : 0); // bumper cars: bouncy, never sticky
           if (ma < 1e3) { a.vx += jimp * nx / ma; a.vy += jimp * ny / ma; }
           if (mb < 1e3) { b.vx -= jimp * nx / mb; b.vy -= jimp * ny / mb; }
           this.impact(a, b, -rv, (p.x + q.x) / 2, (p.y + q.y) / 2);
@@ -706,23 +861,331 @@ class Game {
     const d = P ? Math.hypot(x - P.x, y - P.y) : 40;
     this.audio.sfx('crash', { vol: Math.min(1, speed / 10) * (involved ? 1 : Math.max(0, .8 - d / 60)) });
     this.fx.sparks(x, y, Math.min(20, 4 + speed * 1.5));
+    if (other && other.a && speed > 4) this.residentAlarm(other.a, c === P); // whack a resident's car: alarm!
+    if (other instanceof Car && speed > 3) { if (other.jump === undefined || other.jump <= 0) other.jump = Math.min(.4, speed / 22); }
     if (involved) {
       this.shake = Math.min(1, (this.shake || 0) + speed / 12);
-      if (speed > 4) { this.stats && this.stats.bumps++; if (!this._bumpLine || now - this._bumpLine > 9000) { this._bumpLine = now; this.audio.say('bump', { interrupt: false, priority: 1 }); } }
+      if (speed > 4) { if (this.stats) { this.stats.bumps++; pev('bump'); } if (!this._bumpLine || now - this._bumpLine > 9000) { this._bumpLine = now; this.audio.say('bump', { interrupt: false, priority: 1 }); } }
       if (other && other.ai && Math.random() < .5) this.honk(other);
     }
     if (c.jump === undefined || c.jump <= 0) c.jump = Math.min(.4, speed / 25);
   }
 
+  // ------------------------------------------------------------------ v2 fun: score, coins, items, drift, fast-forward
+  resetFun() {
+    this.toys?.clear(); this.juice?.clear(); this.flying = []; this.stopFF(); this.slowT = 0; this.rollT = 0; this._speedOn = false;
+    $('speedlines').classList.remove('on'); $('skipHint').classList.add('hidden'); $('styleStack').classList.add('hidden');
+    this.introSkip = false;
+  }
+  resetRound() { // between rounds: tidy up items in flight, cones, clamps; keep held items
+    for (const f of this.flying || []) this.toys.freeClamp(f.m);
+    this.flying = [];
+    for (const q of this.toys.cones) { q.on = false; q.o.visible = false; }
+    for (const c of this.cars) { if (c.clampObj) { this.toys.freeClamp(c.clampObj); c.clampObj = null; } }
+    this.toys.alarms.length = 0;
+    this.stopFF(); this._parkedAt = 0; this.playerTarget = null; this.slowT = 0;
+  }
+  distToPlayer(c) { const P = this.player; return P && P.state !== 'out' ? Math.hypot(c.x - P.x, c.y - P.y) : 40; }
+  addScore(n, x, y, label = '', cls = '') {
+    if (!this.player || !this.stats) return;
+    this.score = Math.max(0, (this.score || 0) + n);
+    if (x != null) this.juice.pop(x, y, label ? `${label} ${n > 0 ? '+' : ''}${n}` : `${n > 0 ? '+' : ''}${n}`, cls || (n < 0 ? 'neg' : ''));
+  }
+  coinTick(dt) {
+    this.comboT += dt;
+    if (this.combo && this.comboT > 1.5) { this.combo = 0; this._lastMult = 1; $('combo').classList.add('hidden'); }
+    const P = this.player; if (!P || P.state !== 'drive' || !this.toys.cn) return;
+    const got = this.toys.collectCoins(P.x + Math.cos(P.h) * .9, P.y + Math.sin(P.h) * .9, 2.4);
+    if (!got) return;
+    this.combo += got; this.comboT = 0; this.stats.bestCombo = Math.max(this.stats.bestCombo, this.combo);
+    const mult = Math.min(5, 1 + Math.floor((this.combo - 1) / 5));
+    this.coinsThisGame += got; this.stats.coins += got;
+    this.addScore(10 * mult * got, this.toys.lastX, this.toys.lastY, '', 'coin');
+    this.fx.sparkle(this.toys.lastX, this.toys.lastY);
+    this.audio.sfx('coin', { vol: .7, rate: 1 + Math.min(.7, this.combo * .035) });
+    $('coinsLbl').textContent = '£' + this.coinsThisGame;
+    pev('coin', { n: got, total: this.coinsThisGame });
+    if (mult > (this._lastMult || 1)) {
+      this.audio.sfx('combo_up', { vol: .7, rate: 1 + mult * .08 });
+      if (mult >= 3 && (!this._comboSaid || performance.now() - this._comboSaid > 15000)) { this._comboSaid = performance.now(); this.audio.say('combo', { interrupt: false }); }
+    }
+    this._lastMult = mult;
+    if (this.combo >= 3) { const el = $('combo'); el.textContent = `${this.combo} COIN COMBO${mult > 1 ? ' ×' + mult : ''}`; el.classList.remove('hidden'); }
+  }
+  boxTick() {
+    for (const c of this.cars) {
+      if (c.state !== 'drive' || c.item || (c === this.player && this.rollT > 0)) continue;
+      if (this.toys.takeBox(c.x, c.y, c === this.player ? 2.7 : 2.9) < 0) continue;
+      // rubber band: trailing cars in the final rounds get the nastier items more often
+      const it = ITEM_KEYS[Math.floor(Math.random() * ITEM_KEYS.length)];
+      this.giveItem(c, it);
+    }
+  }
+  giveItem(c, it) {
+    if (!c) return;
+    c.item = it; c.itemHold = 0; c.itemCd = 0;
+    this.fx.poof(c.x, c.y, 1, 0x7fc4ff, 10);
+    if (c === this.player) {
+      this.audio.sfx('pickup'); this.stats.pickups++; pev('pickup', { item: it });
+      this.rollT = .7; this._rollI = 0; this._rollTick = 0; $('bItem').classList.add('roll');
+    } else if (this.distToPlayer(c) < 30) this.audio.sfx('pickup', { vol: .35 });
+  }
+  updateItemBtn() {
+    const b = $('bItem'), it = this.player && this.player.state !== 'out' ? this.player.item : null;
+    b.classList.remove('roll'); b.classList.toggle('has', !!it);
+    b.querySelector('.ic').textContent = it ? ITEMS[it].icon : '';
+    b.querySelector('.lb').textContent = it ? ITEMS[it].name : 'HONK';
+  }
+  itemOrHonk() {
+    if (!this.playing()) return;
+    const P = this.player;
+    if (P.item && !(this.rollT > 0) && P.state === 'drive' && (this.state === 'music' || this.state === 'scramble')) this.useItem(P);
+    else this.honk(P);
+  }
+  djItem(it, mine) {
+    const now = performance.now(); if (now - (this._djItemT || 0) < (mine ? 3000 : 8000)) return;
+    this._djItemT = now; this.audio.say('item_' + it, { interrupt: false, priority: 1 });
+  }
+  useItem(c) {
+    const it = c.item; if (!it) return; c.item = null; c.itemHold = 0;
+    const mine = c === this.player, d = this.distToPlayer(c);
+    if (mine) { this.stats.items++; this.updateItemBtn(); }
+    if (mine || (d < 45 && Math.random() < .5)) this.djItem(it, mine);
+    if (it === 'espresso') {
+      c.boostT = 2.5; c.boostMul = 1.6; c.ai && (c.ai.react = 0);
+      this.audio.sfx('espresso_boost', { vol: mine ? 1 : Math.max(0, .6 - d / 70) });
+      this.fx.poof(c.x - Math.cos(c.h) * c.L / 2, c.y - Math.sin(c.h) * c.L / 2, .8, 0x8a5a2b, 10);
+      if (mine) this.juice.pop(c.x, c.y, 'DOUBLE ESPRESSO!', 'turbo', 3.5, 1.2);
+    } else if (it === 'clamp') this.fireClamp(c);
+    else if (it === 'alarm') this.blastAlarm(c);
+    else if (it === 'cones') this.dropCones(c);
+  }
+  clampTarget(c, cone, maxD = 40) {
+    let best = null, bd = maxD; const fx = Math.cos(c.h), fy = Math.sin(c.h);
+    for (const o of this.cars) {
+      if (o === c || o.state !== 'drive' || o.clampT > 0) continue;
+      const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy); if (d > bd || d < .1) continue;
+      if (cone && (dx * fx + dy * fy) / d < .78) continue; // ~40 degree cone ahead
+      bd = d; best = o;
+    }
+    return best;
+  }
+  fireClamp(c) {
+    const tgt = this.clampTarget(c, true) || this.clampTarget(c, false, 22), m = this.toys.clampMesh(); if (!m) return;
+    this.flying.push({ m, src: c, tgt, t: 0, x: c.x, y: c.y, fx: Math.cos(c.h), fy: Math.sin(c.h) });
+    this.audio.sfx('whoosh', { vol: c === this.player ? .9 : Math.max(0, .5 - this.distToPlayer(c) / 80), rate: 1.4 });
+  }
+  updateFlying(dt) {
+    for (let i = this.flying.length - 1; i >= 0; i--) {
+      const f = this.flying[i]; f.t += dt;
+      if (f.tgt && f.tgt.state !== 'drive') f.tgt = null;
+      if (f.tgt) {
+        const dx = f.tgt.x - f.x, dy = f.tgt.y - f.y, d = Math.hypot(dx, dy), step = 36 * dt;
+        if (d < 1.8 || f.t > 1.8) { this.applyClamp(f.tgt, f.src, f.m); this.flying.splice(i, 1); continue; }
+        f.x += dx / d * Math.min(step, d); f.y += dy / d * Math.min(step, d);
+      } else {
+        f.x += f.fx * 30 * dt; f.y += f.fy * 30 * dt;
+        if (f.t > .8) { this.fx.poof(f.x, f.y, .6, 0xffd400, 8); this.toys.freeClamp(f.m); this.flying.splice(i, 1); continue; }
+      }
+      f.m.m.position.set(f.x, 1.3 + Math.sin(Math.min(1, f.t / .7) * Math.PI) * 2.4, -f.y); f.m.m.rotation.set(f.t * 13, f.t * 9, 0);
+    }
+  }
+  applyClamp(o, src, m) {
+    if (o.clampObj) this.toys.freeClamp(o.clampObj);
+    o.clampT = 3; o.clampObj = m; o.vx *= .1; o.vy *= .1; o.jump = .4; o.drift = false; o.driftT = 0; o.boostT = 0;
+    const d = this.distToPlayer(o);
+    this.audio.sfx('clamp', { vol: o.isPlayer || src === this.player ? 1 : Math.max(.1, .6 - d / 80) });
+    this.fx.sparks(o.x, o.y, 14);
+    if (o === this.player) {
+      this.banner('CLAMPED!', 'red', 1.3); this.audio.say('player_clamped', { priority: 2 }); this.shake = 1;
+      this.juice.bubble(src, rivalLine(src.name, 'steal'), 1.8);
+    } else this.juice.bubble(o, rivalLine(o.name, 'clamped'));
+    if (src === this.player) { this.addScore(150, o.x, o.y, 'CLAMPED!', 'hit'); pev('item_hit', { item: 'clamp' }); this.stats.itemHits++; }
+  }
+  blastAlarm(c) {
+    const mine = c === this.player;
+    this.toys.ring(c.x, c.y); this.fx.poof(c.x, c.y, 2, 0xfff0a0, 16);
+    this.audio.sfx('car_alarm', { vol: mine ? .9 : Math.max(0, .6 - this.distToPlayer(c) / 70) });
+    if (mine || this.distToPlayer(c) < 14) this.shake = Math.max(this.shake || 0, .6);
+    for (const o of this.cars) {
+      if (o === c || o.state !== 'drive') continue;
+      const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy); if (d > 10 || d < .01) continue;
+      const k = 1 - d / 10, nx = dx / d, ny = dy / d;
+      o.vx += nx * (5 + 11 * k); o.vy += ny * (5 + 11 * k); o.jump = .4;
+      this.spinOut(o, .6 + k * .5);
+      if (o === this.player) this.shake = 1; else if (Math.random() < .6) this.juice.bubble(o, rivalLine(o.name, 'hit'), 1.8);
+      if (mine) { this.addScore(100, o.x, o.y, 'BLASTED!', 'hit'); pev('item_hit', { item: 'alarm' }); this.stats.itemHits++; }
+    }
+    let n = 0;
+    for (const a of this.residents.assign) {
+      if (a.open || n >= 6) continue;
+      if (Math.abs(a.sl.x - c.x) > 14 || Math.abs(a.sl.y - c.y) > 14 || Math.hypot(a.sl.x - c.x, a.sl.y - c.y) > 14) continue;
+      if (this.residentAlarm(a, mine, false)) n++;
+    }
+    if (mine && n) this.addScore(50 * n, c.x, c.y, n > 1 ? `${n} CAR ALARMS!` : 'CAR ALARM!', 'hit');
+  }
+  residentAlarm(a, byPlayer, pop = true) {
+    const sx = a.sl.x + Math.cos(a.sl.h) * a.shift, sy = a.sl.y + Math.sin(a.sl.h) * a.shift;
+    if (!this.toys.startAlarm(sx, sy, a.h, a.L, a.W, 3.2, a)) return false;
+    const now = performance.now();
+    if (!this._alarmSfx || now - this._alarmSfx > 600) { this._alarmSfx = now; this.audio.sfx('car_alarm', { vol: byPlayer ? .6 : Math.max(0, .45 - Math.hypot(sx - (this.player?.x ?? 1e4), sy - (this.player?.y ?? 1e4)) / 80) }); }
+    if (byPlayer) { this.stats.alarms++; pev('alarm'); if (pop) this.addScore(50, sx, sy, 'CAR ALARM!', 'hit'); }
+    return true;
+  }
+  dropCones(c) {
+    const fx = Math.cos(c.h), fy = Math.sin(c.h), back = c.L / 2 + 1.3;
+    for (let k = 0; k < 3; k++) {
+      const lat = (k - 1) * 1.3, bk = back + (k === 1 ? 1.1 : 0), q = this.toys.cone();
+      Object.assign(q, { x: c.x - fx * bk - fy * lat, y: c.y - fy * bk + fx * lat, z: 1.3, vx: c.vx * .25, vy: c.vy * .25, vz: 1.5, rot: 0, fly: false, drop: true, age: 0, owner: c, immune: 1.2 });
+    }
+    this.audio.sfx('cone_hit', { vol: c === this.player ? .6 : Math.max(0, .4 - this.distToPlayer(c) / 70), rate: .8 });
+  }
+  updateCones(dt) {
+    for (const q of this.toys.cones) {
+      if (!q.on) continue;
+      q.age += dt; q.immune -= dt;
+      if (q.drop || q.fly) {
+        q.vz -= 20 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.fly) q.rot += dt * 10;
+        if (q.z <= 0) { q.z = 0; if (q.fly && Math.abs(q.vz) > 2.5) { q.vz = -q.vz * .35; q.vx *= .6; q.vy *= .6; } else { q.vz = 0; q.drop = false; q.vx = q.vy = 0; } }
+      }
+      if ((q.fly && q.age > q.flyEnd) || q.age > 30) { if (!q.fly) this.fx.poof(q.x, q.y, .5, 0xffffff, 5); q.on = false; q.o.visible = false; continue; }
+      if (!q.fly) for (const c of this.cars) {
+        if (c.state !== 'drive' || (c === q.owner && q.immune > 0)) continue;
+        const dx = q.x - c.x, dy = q.y - c.y; if (dx > 4 || dx < -4 || dy > 4 || dy < -4) continue;
+        const fx = Math.cos(c.h), fy = Math.sin(c.h), lo = Math.max(-c.L / 2, Math.min(c.L / 2, dx * fx + dy * fy)), px = dx - fx * lo, py = dy - fy * lo, r = c.W / 2 + .45;
+        if (px * px + py * py < r * r) { this.coneHit(q, c); break; }
+      }
+      q.o.position.set(q.x, q.z, -q.y); q.o.rotation.set(q.fly ? q.rot : 0, q.rot * .3, q.fly ? q.rot * .6 : 0);
+    }
+  }
+  coneHit(q, c) {
+    const sp = Math.hypot(c.vx, c.vy);
+    q.fly = true; q.flyEnd = q.age + 1.6; q.vx = c.vx * 1.2 + (q.x - c.x) * 2; q.vy = c.vy * 1.2 + (q.y - c.y) * 2; q.vz = 6 + sp * .4;
+    c.vx *= .55; c.vy *= .55; this.spinOut(c, .8);
+    this.audio.sfx('cone_hit', { vol: c === this.player ? 1 : Math.max(0, .6 - this.distToPlayer(c) / 70) });
+    this.fx.poof(q.x, q.y, .6, 0xff7a1a, 8);
+    if (c === this.player) this.shake = Math.max(this.shake || 0, .7);
+    else if (Math.random() < .5) this.juice.bubble(c, rivalLine(c.name, 'hit'), 1.8);
+    if (q.owner === this.player && c !== this.player) { this.addScore(100, c.x, c.y, 'CONED!', 'hit'); pev('item_hit', { item: 'cones' }); this.stats.itemHits++; }
+  }
+  spinOut(c, secs) {
+    c.spinT = secs; c.spinV = (Math.random() < .5 ? -1 : 1) * (8 + Math.random() * 4); c.drift = false; c.driftT = 0;
+    if (c.ai) c.ai.stuck = 0;
+    this.audio.sfx('spin_out', { vol: c === this.player ? .8 : Math.max(0, .5 - this.distToPlayer(c) / 70) });
+  }
+  // simple AI item rules: turbo on straights to the target, clamp a rival near the same space, alarm when crowded, cones when followed
+  aiItem(c, dt) {
+    if (c.state !== 'drive' || c.clampT > 0 || c.spinT > 0) return;
+    c.itemHold = (c.itemHold || 0) + dt; if (c.itemHold < 1.2) return;
+    if ((c.itemCd = (c.itemCd || 0) - dt) > 0) return; c.itemCd = this.aggro ? .25 : .5;
+    const scr = this.state === 'scramble', ag = this.aggro, impatient = c.itemHold > (ag ? 5 : 10), tg = c.ai.target;
+    let use = false;
+    if (c.item === 'espresso') {
+      if (scr && c.ai.mode === 'seek' && tg) use = Math.hypot(tg.x - c.x, tg.y - c.y) > 22 && Math.abs(c.yawRate) < .08 && c.speed > 4;
+      else use = !scr && impatient && Math.abs(c.yawRate) < .06 && c.speed > 5;
+    } else if (c.item === 'clamp') {
+      const o = this.clampTarget(c, true, 40);
+      if (o) use = scr ? (!tg || o.ai?.target === tg || Math.hypot(o.x - tg.x, o.y - tg.y) < 25 || ag || (o === this.player && Math.random() < .5)) : impatient || (ag && Math.random() < .3);
+    } else if (c.item === 'alarm') {
+      let n = 0;
+      for (const o of this.cars) if (o !== c && o.state === 'drive' && Math.abs(o.x - c.x) < 9 && Math.abs(o.y - c.y) < 9 && Math.hypot(o.x - c.x, o.y - c.y) < 9) n++;
+      use = n >= (ag || scr ? 1 : 2) || (impatient && n >= 1);
+    } else if (c.item === 'cones') {
+      const fx = Math.cos(c.h), fy = Math.sin(c.h);
+      for (const o of this.cars) {
+        if (o === c || o.state !== 'drive') continue;
+        const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy);
+        if (d < 16 && d > 3 && (dx * fx + dy * fy) / d < -.75) { use = true; break; }
+      }
+      if (!use && c.itemHold > (ag ? 8 : 16)) use = true;
+    }
+    if (use) this.useItem(c);
+  }
+  driftTick(c) {
+    if (c.drift && c.driftT > .12) {
+      const col = c.driftT > 1.1 ? 0xff8a1a : c.driftT > .45 ? 0x3fa9ff : 0xfff6d0, fx = Math.cos(c.h), fy = Math.sin(c.h), back = c.L * .33, side = c.W * .4;
+      if (Math.random() < .8) { this.fx.driftSpark(c.x - fx * back - fy * side, c.y - fy * back + fx * side, col); this.fx.driftSpark(c.x - fx * back + fy * side, c.y - fy * back - fx * side, col); }
+    }
+    if (c.driftDone) {
+      const s = c.driftDone; c.driftDone = 0;
+      if (s >= .45) {
+        const big = s >= 1.1, mul = big ? 1.4 : 1.25;
+        c.boostMul = c.boostT > 0 ? Math.max(c.boostMul, mul) : mul; c.boostT = Math.max(c.boostT, big ? 1.1 : .6);
+        this.audio.sfx('boost', { vol: .7, rate: big ? 1.1 : 1 });
+        this.juice.pop(c.x, c.y, big ? 'SUPER MINI-TURBO!' : 'MINI-TURBO!', big ? 'turbo big' : 'turbo', 3, 1);
+        this.addScore(big ? 50 : 20); this.stats.drifts++;
+        pev('drift', { secs: Math.round(s * 100) / 100 });
+      }
+    }
+  }
+  emitEnd(won, quit = false) {
+    if (this._ended || !this.stats) return; this._ended = true;
+    const place = won ? 1 : this.stats.place || this.alive().length + (this.player?.state === 'out' ? 1 : 0);
+    pev('game_end', { won: !!won, quit, round: this.round, score: this.score, coins: this.coinsThisGame, carId: PLAYER_CARS[this.pickIdx]?.id, stats: { ...this.stats, place, secs: Math.round((performance.now() - this.stats.start) / 1000) } });
+  }
+  endGame(won, winner) { this.emitEnd(won); this.gameOver(won, winner); }
+  startFF() {
+    if (this.ff !== 1 || !['scramble', 'music'].includes(this.state)) return;
+    this.ff = FF_SCALE; $('ffBadge').classList.remove('hidden'); $('bFF').classList.add('hidden');
+    this.audio.sfx('fast_forward', { vol: .7 });
+    if (this.state === 'scramble' && this._ffSaid++ % 3 === 0) this.audio.say('fast_forward', { interrupt: false, priority: 1 });
+  }
+  stopFF() { this.ff = 1; this.ffWait = 0; $('ffBadge').classList.add('hidden'); $('bFF').classList.add('hidden'); }
+  // per-frame, real time (not scaled by fast-forward / slow-mo)
+  realTick(dt) {
+    if (this.slowT > 0) this.slowT -= dt;
+    const P = this.player, st = this.state;
+    const idle = st === 'scramble' && (!P || P.state !== 'drive' || this.watching), watchMusic = this.watching && st === 'music';
+    if (idle || watchMusic) { this.ffWait += dt; if (this.ff === 1 && this.ffWait > (watchMusic ? .5 : FF_DELAY)) this.startFF(); }
+    else if (this.ff !== 1 && st !== 'resolve') this.stopFF();
+    this.juice.update(dt);
+    // score tick-up
+    if (this.scoreShown !== this.score) {
+      const d = this.score - this.scoreShown, step = Math.min(Math.abs(d), Math.max(1, Math.ceil(Math.abs(d) * Math.min(1, dt * 7))));
+      this.scoreShown += Math.sign(d) * step; $('score').textContent = this.scoreShown; this._sPulse = 1;
+    }
+    if (this._sPulse > 0) { this._sPulse = Math.max(0, this._sPulse - dt * 5); $('scoreBox').style.transform = `scale(${(1 + this._sPulse * .14).toFixed(3)})`; }
+    // item roulette on the button
+    if (this.rollT > 0) {
+      this.rollT -= dt; this._rollTick -= dt;
+      if (this._rollTick <= 0) { this._rollTick = .07; const k = ITEM_KEYS[this._rollI++ % ITEM_KEYS.length]; const b = $('bItem'); b.querySelector('.ic').textContent = ITEMS[k].icon; b.querySelector('.lb').textContent = '…'; }
+      if (this.rollT <= 0) { this.updateItemBtn(); this.audio.sfx('item_ready', { vol: .8 }); }
+    }
+    const sp = !!(P && P.state === 'drive' && P.boostT > 0 && P.boostMul > 1.3);
+    if (sp !== this._speedOn) { this._speedOn = sp; $('speedlines').classList.toggle('on', sp); }
+  }
+  // "last space" cinematic once you're parked: frame the empty spaces and the rivals nearest to them
+  cineFocus() {
+    if (this.state !== 'scramble' || this.ffWait < .4) return null;
+    const P = this.player; if (P && P.state === 'drive' && !this.watching) return null;
+    // the most contested free space = the one with a driving car closest to it; frame it and the rivals near it
+    let fb = null, fd = 1e9;
+    for (const b of this.bays) {
+      if (b.taken) continue;
+      if (!fb) fb = b;
+      for (const c of this.cars) if (c.state === 'drive') { const d = Math.hypot(c.x - b.x, c.y - b.y); if (d < fd) { fd = d; fb = b; } }
+    }
+    if (!fb) return null;
+    let x0 = fb.x, x1 = fb.x, y0 = fb.y, y1 = fb.y;
+    for (const c of this.cars) {
+      if (c.state !== 'drive') continue;
+      const d = Math.hypot(c.x - fb.x, c.y - fb.y); if (d > Math.max(30, fd + 8) || d > 55) continue;
+      x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y);
+    }
+    const f = this._cf ||= {}; f.x = (x0 + x1) / 2; f.y = (y0 + y1) / 2; f.r = Math.max(x1 - x0, (y1 - y0) * (this.aspect || 1)) / 2;
+    return f;
+  }
+
   // ------------------------------------------------------------------ camera & render
   updateCamera(dt, t) {
     let tx, ty, H;
-    const portrait = this.aspect < 1;
+    const portrait = this.aspect < 1, V = this._cv ||= { a: new THREE.Vector3(), b: new THREE.Vector3() };
+    this.camPos ||= new THREE.Vector3();
     if (this.state === 'attract') {
       const c = this.attractCar; tx = c.x; ty = c.y; H = 30;
       const a = t * .07, R = 34;
-      const target = new THREE.Vector3(tx, 0, -ty);
-      this.camPos ||= new THREE.Vector3(); this.camPos.lerp(new THREE.Vector3(tx + Math.cos(a) * R, H, -ty + Math.sin(a) * R), Math.min(1, dt * 2));
+      const target = V.a.set(tx, 0, -ty);
+      this.camPos.lerp(V.b.set(tx + Math.cos(a) * R, H, -ty + Math.sin(a) * R), Math.min(1, dt * 2));
       this.camera.position.copy(this.camPos); this.camLook ||= target.clone(); this.camLook.lerp(target, Math.min(1, dt * 3)); this.camera.lookAt(this.camLook);
       return;
     }
@@ -731,12 +1194,24 @@ class Game {
       if (!this.watchCar || this.watchCar.state === 'out') this.watchCar = this.alive().find(c => !c.isPlayer) || this.cars[0];
       focus = focus && !this.watching ? focus : this.watchCar;
     }
-    const lead = .55;
-    tx = focus.x + focus.vx * lead; ty = focus.y + focus.vy * lead;
-    H = (this.state === 'scramble' ? 40 : 34) * (portrait ? 1.3 : 1);
-    this.camH ??= H; this.camH += (H - this.camH) * Math.min(1, dt * 1.5);
-    const goal = new THREE.Vector3(tx, this.camH, -ty + this.camH * .62);
-    this.camPos ||= goal.clone(); this.camPos.lerp(goal, Math.min(1, dt * 4));
+    const cine = this.cineFocus(); let rate = 4;
+    if (cine) { // parked: cut to the fight for the last spaces (focus smoothed, camera follows it tightly)
+      const s = this._cfs ||= { x: cine.x, y: cine.y, r: cine.r, on: false };
+      if (!s.on) { s.x = cine.x; s.y = cine.y; s.r = cine.r; s.on = true; }
+      const k = Math.min(1, dt * 3); s.x += (cine.x - s.x) * k; s.y += (cine.y - s.y) * k; s.r += (cine.r - s.r) * k;
+      tx = s.x; ty = s.y; H = Math.max(30, Math.min(70, s.r * 1.15 + 20)) * (portrait ? 1.3 : 1); rate = 6;
+    } else {
+      if (this._cfs) this._cfs.on = false;
+      const lead = .55;
+      tx = focus.x + focus.vx * lead; ty = focus.y + focus.vy * lead;
+      H = (this.state === 'scramble' ? 40 : 34) * (portrait ? 1.3 : 1);
+    }
+    this.camH ??= H; this.camH += (H - this.camH) * Math.min(1, dt * (cine ? 3 : 1.5));
+    const goal = V.a.set(tx, this.camH, -ty + this.camH * .62);
+    this.camPos.lerp(goal, Math.min(1, dt * rate));
+    // FOV kick while boosting
+    const P = this.player, fovT = 42 + (P && P.state === 'drive' && P.boostT > 0 ? (P.boostMul > 1.5 ? 11 : 6) : 0);
+    if (Math.abs(this.camera.fov - fovT) > .05) { this.camera.fov += (fovT - this.camera.fov) * Math.min(1, dt * (fovT > this.camera.fov ? 9 : 3)); this.camera.updateProjectionMatrix(); }
     this.camera.position.copy(this.camPos);
     if (this.shake > 0) { this.camera.position.x += (Math.random() - .5) * this.shake; this.camera.position.z += (Math.random() - .5) * this.shake; this.shake = Math.max(0, this.shake - dt * 2.5); }
     this.camera.lookAt(this.camPos.x, 0, this.camPos.z - this.camH * .62);
@@ -752,8 +1227,16 @@ class Game {
     const s = .5 + Math.sin(t * 6) * .25;
     this.bayGlowMat.opacity = .25 + s * .5;
     this.bayObjs.forEach((b, i) => { b.p.position.y = 5 + Math.sin(t * 3 + i) * .5; });
+    this.toys.update(dt, t);
+    // wheel clamps sit on the front right wheel
+    for (const c of this.cars) {
+      const m = c.clampObj; if (!m) continue;
+      if (!(c.clampT > 0) || c.state !== 'drive') { this.toys.freeClamp(m); c.clampObj = null; continue; }
+      // on whichever front wheel faces the camera (camera looks north), plate facing out
+      const fx = Math.cos(c.h), fy = Math.sin(c.h), lo = c.L * .3, side = fx >= 0 ? 1 : -1, la = (c.W / 2 + .15) * side;
+      m.m.position.set(c.x + fx * lo + fy * la, .5 + (c.tilt.position.y || 0), -(c.y + fy * lo - fx * la)); m.m.rotation.set(0, c.h + (side < 0 ? Math.PI : 0), 0);
+    }
     // sun follows the camera target
-    const f = this.camLook || this.camPos || new THREE.Vector3();
     const cx = this.camera.position.x, cz = this.camera.position.z - (this.camH || 30) * .62;
     this.sun.target.position.set(cx, 0, cz); this.sun.position.set(cx - 60, 110, cz + 50);
     this.fx.update(dt);
@@ -761,9 +1244,11 @@ class Game {
   updateArrow() {
     const a = $('arrow');
     if (this.state !== 'scramble' || !this.player || this.player.state !== 'drive') { a.classList.add('hidden'); return; }
-    let best = null;
-    for (const b of this.bays) if (!b.taken) { const d = Math.hypot(b.x - this.player.x, b.y - this.player.y); if (!best || d < best.d) best = { b, d }; }
+    let best = null, bd = 1e9;
+    for (const b of this.bays) if (!b.taken) { const d = Math.hypot(b.x - this.player.x, b.y - this.player.y); if (d < bd) { bd = d; best = b; } }
+    this.playerTarget = best; // the space you're going for (for STOLEN!)
     if (!best) { a.classList.add('hidden'); return; }
+    best = { b: best, d: bd };
     const v = new THREE.Vector3(best.b.x, 4, -best.b.y).project(this.camera);
     const W = innerWidth, H = innerHeight;
     let sx = (v.x * .5 + .5) * W, sy = (-v.y * .5 + .5) * H;
@@ -781,9 +1266,12 @@ class Game {
       requestAnimationFrame(frame);
       let dt = Math.min(this.clock.getDelta(), 1 / 20); const t = this.clock.elapsedTime;
       if (!this.paused) {
-        const sc = this.timeScale || 1, steps = (dt > 1 / 45 ? 2 : 1) * sc;
-        for (let i = 0; i < steps; i++) this.update(dt * sc / steps, t);
-        this.syncVisuals(dt, t);
+        this.realTick(dt);
+        // sim speed: test timeScale x (slow-mo at the music stop | fast-forward once you're parked)
+        const sc = (this.timeScale || 1) * (this.slowT > 0 ? SLOWMO_SCALE : this.ff || 1);
+        const steps = Math.max(1, Math.ceil((dt > 1 / 45 ? 2 : 1) * sc)), h = dt * sc / steps;
+        for (let i = 0; i < steps; i++) this.update(h, t);
+        this.syncVisuals(dt * sc, t);
       }
       this.updateCamera(dt, t);
       if (!this.noRender) this.renderer.render(this.scene, this.camera);
@@ -803,7 +1291,8 @@ class Game {
 
 const game = new Game();
 window.__game = game;
-window.__autopilot = () => { const c = game.player; c.ai = new AIDriver(c, game.world, { cruise: 10, race: 14, react: [.2, .5] }); c.ai.setCruise(); };
+window.__autopilot = () => { const c = game.player; c.ai = new AIDriver(c, game.world, { cruise: 10, race: 14, react: [.2, .5] }); c.ai.setCruise(); c.canDrift = false; };
+window.__give = (item) => { if (game.player) { game.giveItem(game.player, item || ITEM_KEYS[0]); game.rollT = 0; game.updateItemBtn(); } }; // debug
 game.boot().catch(err => {
   console.error(err);
   $('fatal').classList.remove('hidden'); $('fatalTxt').textContent = 'Something went wrong loading the game: ' + (err?.message || err);

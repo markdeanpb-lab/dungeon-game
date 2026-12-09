@@ -34,15 +34,25 @@ export class FX {
     this._o = new THREE.Object3D(); this._c = new THREE.Color();
   }
   emit(x, y, h, vx, vy, vh, col, a, size, life, opts = {}) {
-    const i = this.i = (this.i + 1) % N;
-    this.pos.set([x, h, -y], i * 3); this.vel.set([vx, vh, -vy], i * 3);
-    this._c.set(col); this.col.set([this._c.r, this._c.g, this._c.b, a], i * 4);
-    this.size[i] = size; this.life[i] = life; this.max[i] = life; this.grow[i] = opts.grow ?? 1.5; this.grav[i] = opts.grav ?? 0; this.shape[i] = opts.square ? 1 : 0;
-    this.points.geometry.attributes.shape.needsUpdate = true;
+    const i = this.i = (this.i + 1) % N, k = i * 3, q = i * 4; // no allocations: this runs every frame for sparks
+    this.pos[k] = x; this.pos[k + 1] = h; this.pos[k + 2] = -y; this.vel[k] = vx; this.vel[k + 1] = vh; this.vel[k + 2] = -vy;
+    this._c.set(col); this.col[q] = this._c.r; this.col[q + 1] = this._c.g; this.col[q + 2] = this._c.b; this.col[q + 3] = a;
+    this.size[i] = size; this.life[i] = life; this.max[i] = life; this.grow[i] = opts.grow ?? 1.5; this.grav[i] = opts.grav ?? 0;
+    const sh = opts.square ? 1 : 0; if (this.shape[i] !== sh) { this.shape[i] = sh; this.points.geometry.attributes.shape.needsUpdate = true; }
   }
   poof(x, y, r, col, n) { for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, s = 1 + Math.random() * 3; this.emit(x + Math.cos(a) * r * .5, y + Math.sin(a) * r * .5, .5 + Math.random(), Math.cos(a) * s, Math.sin(a) * s, 1 + Math.random() * 2, col, .9, 2 + Math.random() * 2, .7 + Math.random() * .4, { grow: 2.5 }); } }
   puff(x, y, h, col, n) { for (let k = 0; k < n; k++) this.emit(x, y, h + .3, (Math.random() - .5), (Math.random() - .5), .8, col, .5, 1.6, 1.1, { grow: 3 }); }
   sparks(x, y, n) { for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, s = 4 + Math.random() * 6; this.emit(x, y, .7, Math.cos(a) * s, Math.sin(a) * s, 2 + Math.random() * 4, Math.random() < .5 ? 0xffd23f : 0xffffff, 1, .45, .45, { grow: -.6, grav: 14 }); } }
+  // drift sparks under a rear wheel (col: white -> blue -> orange as the drift charges)
+  driftSpark(x, y, col) { const a = Math.random() * 6.28; this.emit(x, y, .25, Math.cos(a) * 2.5, Math.sin(a) * 2.5, 1.5 + Math.random() * 2, col, 1, .5, .28, { grow: -.8, grav: 9 }); }
+  // small confetti burst + dust ring for a snap park
+  snap(x, y, big) {
+    const cols = [0xffd23f, 0xff4d4d, 0x2fd27a, 0x1f4fd8, 0xffffff];
+    for (let k = 0; k < (big ? 60 : 14); k++) { const a = Math.random() * 6.28, s = 2 + Math.random() * 4; this.emit(x, y, 1.2, Math.cos(a) * s, Math.sin(a) * s, 5 + Math.random() * 5, cols[k % cols.length], 1, .55, 1.6 + Math.random(), { grow: 0, grav: 9, square: true }); }
+    for (let k = 0; k < 14; k++) { const a = k / 14 * 6.28; this.emit(x + Math.cos(a) * 2, y + Math.sin(a) * 2, .3, Math.cos(a) * 4, Math.sin(a) * 4, .5, 0xcfc6b0, .7, 1.4, .6, { grow: 3 }); }
+  }
+  // tiny gold sparkle for a coin pickup
+  sparkle(x, y) { for (let k = 0; k < 6; k++) { const a = Math.random() * 6.28; this.emit(x, y, 1.1, Math.cos(a) * 2.5, Math.sin(a) * 2.5, 2 + Math.random() * 2, k % 2 ? 0xffe14d : 0xffffff, 1, .5, .4, { grow: -.6, grav: 4 }); } }
   confetti(x, y) {
     const cols = [0xffd23f, 0xff4d4d, 0x2fd27a, 0x1f4fd8, 0xff7fbf, 0xffffff];
     for (let k = 0; k < 260; k++) { const a = Math.random() * 6.28, s = 2 + Math.random() * 7; this.emit(x, y, 2, Math.cos(a) * s, Math.sin(a) * s, 8 + Math.random() * 10, cols[k % cols.length], 1, .8, 3.5 + Math.random() * 2, { grow: 0, grav: 7, square: true }); }

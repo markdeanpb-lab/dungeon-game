@@ -25,24 +25,36 @@
       <div class="np"><span id="eq"><i></i><i></i><i></i><i></i></span><span id="np">Warming up…</span></div>
     </div>
   </div>
-  <div id="status">
-    <div id="roundLbl">Round 1</div>
-    <div id="phaseLbl">KEEP DRIVING</div>
-    <div id="countLbl">8 cars · 7 spaces</div>
+  <div id="topc">
+    <div id="status">
+      <div id="roundLbl">Round 1</div>
+      <div id="phaseLbl">KEEP DRIVING</div>
+      <div id="countLbl">8 cars · 7 spaces</div>
+    </div>
+    <div id="scoreBox"><b id="score">0</b><span id="coinsLbl">£0</span></div>
+    <div id="combo" class="hidden"></div>
   </div>
   <canvas id="minimap" width="220" height="220"></canvas>
   <div id="rivals"></div>
+  <div id="speedlines"></div>
+  <div id="flash"></div>
+  <div id="pops"></div>
+  <div id="bubbles"></div>
+  <div id="styleStack" class="hidden"></div>
   <div id="sub" class="hidden"><b>DJ Double Yellow</b><span id="subTxt"></span></div>
   <div id="banner" class="hidden"></div>
   <div id="arrow" class="hidden"><svg viewBox="0 0 40 40"><path d="M20 3 L36 33 L20 25 L4 33 Z"/></svg><span>P</span></div>
   <div id="warn" class="hidden">KEEP MOVING!</div>
   <div id="stick" class="hidden"><div id="knob"></div></div>
   <div id="btns">
-    <button id="bHorn" aria-label="Horn">HONK</button>
+    <button id="bItem" aria-label="Use item or honk"><span class="ic"></span><span class="lb">HONK</span></button>
     <button id="bRev" aria-label="Reverse">REV</button>
   </div>
   <button id="bPause" aria-label="Pause">II</button>
-  <div id="hint">Drag anywhere on the left to steer · Hold <b>REV</b> to reverse</div>
+  <button id="bFF" class="hidden" aria-label="Fast forward">⏩ FAST FORWARD</button>
+  <div id="ffBadge" class="hidden">⏩ 3×</div>
+  <div id="skipHint" class="hidden">Tap to skip</div>
+  <div id="hint">Drag on the left to steer · Grab <b>?</b> boxes for items · Hold a hard turn to drift</div>
 </div>
 
 <!-- Loading / tap-to-start -->
@@ -73,12 +85,12 @@
 <div id="how" class="screen panel hidden">
   <h2>How to play</h2>
   <ol>
-    <li><b>Music on:</b> keep driving round the block. Parking spaces are coned off. Stop for too long and the traffic warden clamps you.</li>
-    <li><b>Music stops:</b> the cones vanish. Race to a glowing <span class="pchip">P</span> and roll into it slowly to park.</li>
+    <li><b>Music on:</b> keep driving round the block. Grab <b>£1 coins</b> (chain them for a combo) and <b>?</b> permit boxes for items: ☕ espresso turbo, 🔒 wheel clamp, 📢 car alarm, 🚧 cones. Stop for too long and the warden fines you.</li>
+    <li><b>Music stops:</b> the cones vanish. Race to a glowing <span class="pchip">P</span>; get close and it <b>snaps</b> you in. Style points for handbrake, reverse and stolen parks.</li>
     <li>There's always <b>one space fewer than cars</b>. Whoever's left driving gets sent to the Park &amp; Ride.</li>
     <li>Last car parked wins the street.</li>
   </ol>
-  <p class="ctl"><b>Phone:</b> drag anywhere on the left half to steer the way you want to go. Hold <b>REV</b> to reverse, tap <b>HONK</b> to be rude.<br><b>Keyboard:</b> arrows / WASD, space = horn, shift = reverse.</p>
+  <p class="ctl"><b>Phone:</b> drag anywhere on the left half to steer the way you want to go. Hold a hard turn at speed to drift, let go for a mini-turbo. Hold <b>REV</b> to reverse, tap the <b>ITEM</b> button to use your item (it honks when empty).<br><b>Keyboard:</b> arrows / WASD, space = item / horn, shift = reverse.</p>
   <p class="ctl">Wheelie bins are knock-over-able. Vans double-park. Nobody indicates.</p>
   <button class="big back">GOT IT</button>
 </div>

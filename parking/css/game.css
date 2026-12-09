@@ -75,14 +75,18 @@ button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
 #eq.off i{animation:none;height:15%;background:#888}
 @keyframes eq{to{height:100%}}
 
-#status{position:absolute;left:50%;top:calc(10px + var(--sat));transform:translateX(-50%);text-align:center;
-  background:rgba(10,16,44,.8);border:2px solid #ffffff40;border-radius:14px;padding:4px 14px 6px;min-width:150px}
+#topc{position:absolute;left:50%;top:calc(10px + var(--sat));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px}
+#status{text-align:center;background:rgba(10,16,44,.8);border:2px solid #ffffff40;border-radius:14px;padding:4px 14px 6px;min-width:150px}
+#scoreBox{display:flex;align-items:baseline;gap:8px;background:var(--yel);color:#141a3a;border:2px solid #fff;border-radius:999px;padding:1px 14px 2px;box-shadow:0 4px 0 #0005;transform-origin:50% 0}
+#score{font:400 24px/1.1 'Lilita One';min-width:2.2em;text-align:center}
+#coinsLbl{font:900 13px Nunito;color:#7a5200}
+#combo{font:400 17px/1 'Lilita One';color:#fff;background:#ff7a1a;border:2px solid #fff;border-radius:10px;padding:3px 10px;animation:pulse .35s infinite;white-space:nowrap}
 #roundLbl{font-size:12px;font-weight:900;opacity:.85}
 #phaseLbl{font:400 22px/1.05 'Lilita One';color:var(--yel);white-space:nowrap}
 #phaseLbl.park{color:var(--grn);animation:pulse .5s infinite}
 #phaseLbl.out{color:var(--red)}
 #countLbl{font-size:12px;font-weight:800}
-@media(max-width:560px){#status{top:calc(64px + var(--sat))}}
+@media(max-width:560px){#topc{top:calc(64px + var(--sat))}}
 
 #minimap{position:absolute;right:calc(10px + var(--sar));top:calc(10px + var(--sat));width:min(30vw,130px);height:min(30vw,130px);
   border-radius:16px;border:2px solid #ffffff55;background:rgba(10,16,44,.75)}
@@ -103,6 +107,7 @@ button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
   -webkit-text-stroke:3px #0b1030;paint-order:stroke fill;text-shadow:0 8px 0 rgba(0,0,0,.35);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
 #banner small{display:block;font-size:.34em;color:#fff;-webkit-text-stroke:2px #0b1030;margin-top:6px}
 #banner.red{color:var(--red)}#banner.grn{color:var(--grn)}
+#banner.long{font-size:clamp(34px,9.2vw,92px)}
 @keyframes pop{from{transform:scale(.3);opacity:0}}
 #warn{position:absolute;left:50%;top:26%;transform:translateX(-50%);background:var(--red);font:400 26px 'Lilita One';padding:6px 18px;border-radius:12px;animation:pulse .4s infinite}
 #arrow{position:absolute;width:54px;height:54px;margin:-27px 0 0 -27px;display:grid;place-items:center}
@@ -120,6 +125,47 @@ button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
 #hint{position:absolute;left:calc(16px + var(--sal));bottom:calc(20px + var(--sab));max-width:50vw;font-size:13px;font-weight:800;opacity:.85;text-shadow:0 2px 3px #000;transition:opacity 1s}
 #hud.watch #btns,#hud.watch #hint{display:none}
 
+/* ---------- v2 juice ---------- */
+#bItem{background:var(--yel);color:#141a3a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1}
+#bItem .ic{font-size:0;line-height:1}
+#bItem.has{background:#fff;border-color:var(--yel)!important;box-shadow:0 0 0 4px var(--yel),0 5px 0 #0006,0 0 24px 6px rgba(255,210,63,.8)!important;animation:itemGlow .8s ease-in-out infinite alternate}
+#bItem.has .ic,#bItem.roll .ic{font-size:36px}
+#bItem.has .lb,#bItem.roll .lb{font:900 11px Nunito;margin-top:2px}
+#bItem.roll{background:#fff;animation:none}
+@keyframes itemGlow{to{transform:scale(1.07)}}
+#bFF{position:absolute;left:calc(12px + var(--sal));bottom:calc(22px + var(--sab));pointer-events:auto;background:var(--blue);color:#fff;border:3px solid #fff;border-radius:16px;
+  font:400 19px/1 'Lilita One';padding:11px 14px;box-shadow:0 5px 0 #0b1030,0 10px 20px #0006;animation:pulse 1s ease-in-out infinite;white-space:nowrap;transform-origin:0 100%}
+#ffBadge{position:absolute;left:calc(12px + var(--sal));bottom:calc(22px + var(--sab));background:rgba(10,16,44,.85);border:2px solid var(--yel);color:var(--yel);
+  font:400 26px/1 'Lilita One';padding:8px 18px;border-radius:14px;animation:ffBlink 1s steps(2) infinite}
+@keyframes ffBlink{50%{opacity:.6}}
+#skipHint{position:absolute;left:50%;bottom:calc(150px + var(--sab));transform:translateX(-50%);font:800 15px Nunito;background:#0009;border:2px solid #fff6;border-radius:99px;padding:6px 16px;animation:pulse 1.4s infinite}
+#pops,#bubbles{position:absolute;inset:0;overflow:hidden}
+.pop{position:absolute;left:0;top:0;font:400 22px/1 'Lilita One';color:#fff;-webkit-text-stroke:2px #0b1030;paint-order:stroke fill;white-space:nowrap;will-change:transform,opacity;text-shadow:0 3px 0 #0006}
+.pop.coin{color:var(--yel);font-size:19px}
+.pop.neg{color:var(--red);font-size:26px}
+.pop.hit{color:#ffb02e;font-size:24px}
+.pop.big{color:var(--grn);font-size:34px}
+.pop.turbo{color:#5fc4ff;font-size:24px}.pop.turbo.big{color:#ff9a2a}
+.bub{position:absolute;left:0;top:0;max-width:190px;background:#fff;color:#141a3a;font:800 13px/1.25 Nunito;padding:6px 10px;border-radius:14px;border:2px solid #141a3a;
+  box-shadow:0 4px 0 #0005;text-align:center;will-change:transform,opacity}
+.bub::after{content:"";position:absolute;left:50%;bottom:-11px;margin-left:-8px;border:9px solid transparent;border-top-color:#141a3a;border-bottom:0}
+#styleStack{position:absolute;left:0;right:0;top:44%;display:flex;flex-direction:column;align-items:center;gap:2px;transition:opacity .5s}
+#styleStack.fade{opacity:0}
+#styleStack .st{font:400 clamp(24px,7vw,40px)/1.05 'Lilita One';color:#fff;-webkit-text-stroke:2px #0b1030;paint-order:stroke fill;text-shadow:0 4px 0 rgba(0,0,0,.35);
+  animation:slam .35s cubic-bezier(.2,1.7,.4,1) both}
+#styleStack .st.first{font-size:clamp(36px,10vw,62px);color:var(--grn)}
+#styleStack .st b{color:var(--yel);font-weight:400}
+@keyframes slam{from{transform:scale(2.4) rotate(-6deg);opacity:0}}
+#speedlines{position:absolute;inset:0;opacity:0;transition:opacity .25s;
+  background:repeating-conic-gradient(from 0deg at 50% 55%,rgba(255,255,255,.0) 0deg 5deg,rgba(255,255,255,.55) 5.5deg 6deg,rgba(255,255,255,0) 6.5deg 11deg);
+  -webkit-mask:radial-gradient(circle at 50% 55%,transparent 0 38%,#000 75%);mask:radial-gradient(circle at 50% 55%,transparent 0 38%,#000 75%)}
+#speedlines.on{opacity:.75;animation:sl .12s steps(2) infinite}
+@keyframes sl{50%{transform:rotate(2deg) scale(1.03)}}
+#flash{position:absolute;inset:0;background:radial-gradient(circle,transparent 40%,rgba(47,210,122,.55) 100%);opacity:0}
+#flash.go{animation:flash .7s ease-out}
+@keyframes flash{from{opacity:1}}
+#hud.watch #scoreBox{display:none}
+
 /* ---------- results ---------- */
 #resIcon{font:400 80px/1 'Lilita One';width:110px;height:110px;display:grid;place-items:center;border-radius:22px;background:var(--blue);border:4px solid #fff;transform:rotate(-6deg)}
 #resIcon.lose{background:var(--red)}
@@ -127,7 +173,7 @@ button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
 #resStats{display:grid;grid-template-columns:1fr auto;gap:4px 18px;min-width:220px;font-weight:800}
 #resStats span:nth-child(even){color:var(--yel);text-align:right}
 #fatal{background:#101b45;z-index:50}
-@media(prefers-reduced-motion:reduce){#bTune,#phaseLbl.park,#warn{animation:none}}
+@media(prefers-reduced-motion:reduce){#bTune,#phaseLbl.park,#warn,#combo,#bFF,#bItem.has,#speedlines.on{animation:none}}
 @media(max-width:560px){
   #rivals div{font-size:10px;padding:0 5px 0 3px;border-radius:6px}
   #rivals div i{width:8px;height:8px}
@@ -147,5 +193,10 @@ button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
   #sub{bottom:calc(10px + var(--sab));width:min(440px,56vw);font-size:13px;padding:5px 10px 7px}
   #btns{flex-direction:row}
   #btns button{width:72px;height:72px;font-size:17px}
-  #status{top:calc(8px + var(--sat))}
+  #topc{top:calc(8px + var(--sat));flex-direction:row;align-items:flex-start}
+  #bItem.has .ic,#bItem.roll .ic{font-size:30px}
+  #bFF,#ffBadge{bottom:calc(96px + var(--sab))}
+  #skipHint{bottom:auto;top:calc(128px + var(--sat));left:calc(10px + var(--sal));transform:none}
+  #styleStack{top:38%}
+  #styleStack .st{font-size:26px}#styleStack .st.first{font-size:40px}
 }
