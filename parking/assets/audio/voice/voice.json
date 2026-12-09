@@ -483,6 +483,225 @@
     "text": "Kerbside FM presents... Kerb Your Enthusiasm! Tap to play!",
     "dur": 4.44
    }
+  ],
+  "item_espresso": [
+   {
+    "file": "item_espresso_1.mp3",
+    "text": "Double espresso! Six quid on St Peter's Street! Worth it!",
+    "dur": 3.66
+   },
+   {
+    "file": "item_espresso_2.mp3",
+    "text": "Caffeine! They're driving like they've missed the 7:42!",
+    "dur": 3.45
+   },
+   {
+    "file": "item_espresso_3.mp3",
+    "text": "Espresso! Pupils like dinner plates! Off they go!",
+    "dur": 3.06
+   }
+  ],
+  "item_clamp": [
+   {
+    "file": "item_clamp_1.mp3",
+    "text": "Clamped! That's a hundred and twenty quid, payable to the council!",
+    "dur": 3.5
+   },
+   {
+    "file": "item_clamp_2.mp3",
+    "text": "Wheel clamp! About as mobile as London Road at rush hour!",
+    "dur": 3.53
+   },
+   {
+    "file": "item_clamp_3.mp3",
+    "text": "Clamped! Music to the council's ears!",
+    "dur": 2.19
+   }
+  ],
+  "item_alarm": [
+   {
+    "file": "item_alarm_1.mp3",
+    "text": "Car alarm! Every curtain on the street just twitched!",
+    "dur": 3.0
+   },
+   {
+    "file": "item_alarm_2.mp3",
+    "text": "Ooh, a car alarm! That's woken the Romans up in Verulamium!",
+    "dur": 3.71
+   },
+   {
+    "file": "item_alarm_3.mp3",
+    "text": "Car alarm! And as usual, absolutely nobody is checking!",
+    "dur": 3.53
+   }
+  ],
+  "item_cones": [
+   {
+    "file": "item_cones_1.mp3",
+    "text": "Cones! Somebody's nicked them from the roadworks on St Peter's Street!",
+    "dur": 3.89
+   },
+   {
+    "file": "item_cones_2.mp3",
+    "text": "Cones down! Mind you don't wear one home from the Wetherspoons!",
+    "dur": 3.34
+   },
+   {
+    "file": "item_cones_3.mp3",
+    "text": "Tracy here! Mystery cones reported on Church Street! Avoid!",
+    "dur": 3.29,
+    "speaker": "Traffic Tracy",
+    "voice": "bf_emma"
+   }
+  ],
+  "player_clamped": [
+   {
+    "file": "player_clamped_1.mp3",
+    "text": "Ha! You've been clamped! Have you tried shouting at it?",
+    "dur": 2.9
+   },
+   {
+    "file": "player_clamped_2.mp3",
+    "text": "You're clamped! Ring the council. Open Tuesdays, ten till ten past.",
+    "dur": 4.15
+   }
+  ],
+  "stolen": [
+   {
+    "file": "stolen_1.mp3",
+    "text": "STOLEN! Right from under their nose! Absolute scenes!",
+    "dur": 3.24
+   },
+   {
+    "file": "stolen_2.mp3",
+    "text": "Oh, they've nicked it! That's not parking, that's daylight robbery!",
+    "dur": 3.58
+   },
+   {
+    "file": "stolen_3.mp3",
+    "text": "Pinched! Somebody's getting a very passive-aggressive note!",
+    "dur": 3.11
+   }
+  ],
+  "handbrake_park": [
+   {
+    "file": "handbrake_park_1.mp3",
+    "text": "Handbrake turn, straight into a space! Somebody ring Top Gear!",
+    "dur": 3.74
+   },
+   {
+    "file": "handbrake_park_2.mp3",
+    "text": "Handbrake park! Your nan's just dropped her custard creams!",
+    "dur": 3.42
+   }
+  ],
+  "fake_out": [
+   {
+    "file": "fake_out_1.mp3",
+    "text": "Only joking! Keep driving!",
+    "dur": 1.93
+   },
+   {
+    "file": "fake_out_2.mp3",
+    "text": "Ha! Got you! Music's back on, keep circling!",
+    "dur": 2.9
+   },
+   {
+    "file": "fake_out_3.mp3",
+    "text": "Whoops, leaned on the fader! As you were, keep driving!",
+    "dur": 2.95
+   }
+  ],
+  "music_stopped_big": [
+   {
+    "file": "music_stopped_big_1.mp3",
+    "text": "The music... has... STOPPED!",
+    "dur": 2.12
+   },
+   {
+    "file": "music_stopped_big_2.mp3",
+    "text": "Silence on Kerbside FM! It's every motor for itself!",
+    "dur": 3.79
+   },
+   {
+    "file": "music_stopped_big_3.mp3",
+    "text": "STOP THE TUNES! Spaces, people! SPACES!",
+    "dur": 2.77
+   }
+  ],
+  "fast_forward": [
+   {
+    "file": "fast_forward_1.mp3",
+    "text": "Right, let's speed this up, shall we? Some of us have got a school run!",
+    "dur": 3.63
+   },
+   {
+    "file": "fast_forward_2.mp3",
+    "text": "Fast forward! Come on, the film at the Odyssey starts at eight!",
+    "dur": 3.68
+   }
+  ],
+  "combo": [
+   {
+    "file": "combo_1.mp3",
+    "text": "Coins, coins, coins! That's almost an hour on the meter!",
+    "dur": 3.55
+   },
+   {
+    "file": "combo_2.mp3",
+    "text": "Combo! You're hoovering up pound coins like a pay and display!",
+    "dur": 3.55
+   }
+  ],
+  "new_record": [
+   {
+    "file": "new_record_1.mp3",
+    "text": "New high score! Get it up on the Cathedral noticeboard!",
+    "dur": 3.16
+   },
+   {
+    "file": "new_record_2.mp3",
+    "text": "A new record! Somebody ring the Herts Advertiser!",
+    "dur": 3.06
+   }
+  ],
+  "level_up": [
+   {
+    "file": "level_up_1.mp3",
+    "text": "Rank up! You've been promoted! Still no parking permit, mind.",
+    "dur": 3.68
+   },
+   {
+    "file": "level_up_2.mp3",
+    "text": "Level up! The traffic wardens are starting to know your name!",
+    "dur": 3.27
+   }
+  ],
+  "unlock": [
+   {
+    "file": "unlock_1.mp3",
+    "text": "New motor in the garage! Just don't try parking it on Bernard Street.",
+    "dur": 4.0
+   },
+   {
+    "file": "unlock_2.mp3",
+    "text": "Unlocked! Fresh wheels! The neighbours will be fuming!",
+    "dur": 3.03
+   }
+  ],
+  "daily_bonus": [
+   {
+    "file": "daily_bonus_1.mp3",
+    "text": "Daily bonus! Free money! Like finding a pound coin in your trolley!",
+    "dur": 4.02
+   },
+   {
+    "file": "daily_bonus_2.mp3",
+    "text": "Morning! Your bonus is in, and Hatfield Road is jammed. Again!",
+    "dur": 3.32,
+    "speaker": "Traffic Tracy",
+    "voice": "bf_emma"
+   }
   ]
  }
 }

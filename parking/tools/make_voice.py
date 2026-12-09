@@ -221,6 +221,80 @@ LINES = {
         L("Kerbside FM presents... Kerb Your Enthusiasm! Tap to play!",
           "Kerbside F M presents... Kerb Your Enthusiasm! Tap to play!"),
     ],
+
+    # ---- v2: items, style parks, pacing, meta -------------------------------------------------
+    # Item lines are said whoever used the item (player or rival), so keep them neutral.
+    'item_espresso': [
+        L("Double espresso! Six quid on St Peter's Street! Worth it!"),
+        L("Caffeine! They're driving like they've missed the 7:42!",
+          "Caffeine! They're driving like they've missed the seven forty-two!"),
+        L("Espresso! Pupils like dinner plates! Off they go!"),
+    ],
+    'item_clamp': [
+        L("Clamped! That's a hundred and twenty quid, payable to the council!"),
+        L("Wheel clamp! About as mobile as London Road at rush hour!"),
+        L("Clamped! Music to the council's ears!"),
+    ],
+    'item_alarm': [
+        L("Car alarm! Every curtain on the street just twitched!"),
+        L("Ooh, a car alarm! That's woken the Romans up in Verulamium!"),
+        L("Car alarm! And as usual, absolutely nobody is checking!"),
+    ],
+    'item_cones': [
+        L("Cones! Somebody's nicked them from the roadworks on St Peter's Street!"),
+        L("Cones down! Mind you don't wear one home from the Wetherspoons!"),
+        L("Tracy here! Mystery cones reported on Church Street! Avoid!", tracy=True),
+    ],
+    'player_clamped': [
+        L("Ha! You've been clamped! Have you tried shouting at it?"),
+        L("You're clamped! Ring the council. Open Tuesdays, ten till ten past."),
+    ],
+    'stolen': [
+        L("STOLEN! Right from under their nose! Absolute scenes!",
+          "Stolen! Right from under their nose! Absolute scenes!"),
+        L("Oh, they've nicked it! That's not parking, that's daylight robbery!"),
+        L("Pinched! Somebody's getting a very passive-aggressive note!"),
+    ],
+    'handbrake_park': [
+        L("Handbrake turn, straight into a space! Somebody ring Top Gear!"),
+        L("Handbrake park! Your nan's just dropped her custard creams!"),
+    ],
+    'fake_out': [
+        L("Only joking! Keep driving!"),
+        L("Ha! Got you! Music's back on, keep circling!"),
+        L("Whoops, leaned on the fader! As you were, keep driving!"),
+    ],
+    # Played over the slow-motion "MUSIC STOPPED!" moment: big and dramatic.
+    'music_stopped_big': [
+        L("The music... has... STOPPED!", "The music... has... stopped!", speed=1.0),
+        L("Silence on Kerbside FM! It's every motor for itself!",
+          "Silence on Kerbside F M! It's every motor for itself!", speed=1.15),
+        L("STOP THE TUNES! Spaces, people! SPACES!", "Stop the tunes! Spaces, people! Spaces!", speed=1.15),
+    ],
+    'fast_forward': [
+        L("Right, let's speed this up, shall we? Some of us have got a school run!"),
+        L("Fast forward! Come on, the film at the Odyssey starts at eight!"),
+    ],
+    'combo': [
+        L("Coins, coins, coins! That's almost an hour on the meter!"),
+        L("Combo! You're hoovering up pound coins like a pay and display!"),
+    ],
+    'new_record': [
+        L("New high score! Get it up on the Cathedral noticeboard!"),
+        L("A new record! Somebody ring the Herts Advertiser!", "A new record! Somebody ring the Harts Advertiser!"),
+    ],
+    'level_up': [
+        L("Rank up! You've been promoted! Still no parking permit, mind."),
+        L("Level up! The traffic wardens are starting to know your name!"),
+    ],
+    'unlock': [
+        L("New motor in the garage! Just don't try parking it on Bernard Street."),
+        L("Unlocked! Fresh wheels! The neighbours will be fuming!"),
+    ],
+    'daily_bonus': [
+        L("Daily bonus! Free money! Like finding a pound coin in your trolley!"),
+        L("Morning! Your bonus is in, and Hatfield Road is jammed. Again!", tracy=True),
+    ],
 }
 
 
@@ -321,7 +395,8 @@ def measure(path):
 # ---------------------------------------------------------------------------
 # Whisper check
 # ---------------------------------------------------------------------------
-NUM_FIX = [(r'\b97\.4\b', 'ninety seven point four'), (r'\b7:42\b', 'seven forty two'),
+NUM_FIX = [(r'\b97\.4\b', 'ninety seven point four'), (r'\b7:42\b', 'seven forty two'), (r'\b742\b', 'seven forty two'),
+           (r'\b120\b', 'a hundred and twenty'), (r'\b10\b', 'ten'), (r'\b8\b', 'eight'),
            (r'\bst\.? albans\b', 'saint albans'), (r'\bcurbside\b', 'kerbside'), (r'\bcurb\b', 'kerb'),
            (r'\bdj\b', 'd j'), (r'\bfm\b', 'f m'), (r'\bsuv\b', 's u v'), (r'\b0\.0\b', 'zero point zero'),
            (r'\b4x4\b', 'four by four'), (r'\b15\b', 'fifteen'), (r'\b20\b', 'twenty'), (r'\b27\b', 'twenty seven'),
