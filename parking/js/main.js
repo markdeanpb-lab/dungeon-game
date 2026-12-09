@@ -9,6 +9,7 @@ import { progress } from './progress.js';
 import { MetaUI } from './metaui.js';
 import { Toys, ITEMS, ITEM_KEYS } from './items.js';
 import { Juice, rivalLine } from './juice.js';
+import { Events } from './events.js';
 
 const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -88,6 +89,7 @@ class Game {
     this.buildBays();
     this.toys = new Toys(S, this.garage, this.world, this.residents);
     this.juice = new Juice(this.camera);
+    this.events = new Events(this); // v3 random events (props, cards, AI flags); pooled, built once here
     this.flying = []; this.ff = 1; this.ffWait = 0; this.slowT = 0; this.score = 0; this.scoreShown = 0; this.coinsThisGame = 0; this.metrics = { parkToResolve: [], rounds: 0 };
     this.buildMinimap();
     this.setupInput();
@@ -100,10 +102,10 @@ class Game {
   }
   warmShaders() { // compile every material we'll ever show now, not mid-game
     try {
-      this.toys.warm(true); this.bayObjs.forEach(b => { b.g.visible = true; b.glow.visible = b.beam.visible = b.p.visible = true; });
+      this.toys.warm(true); this.events.warm(true); this.bayObjs.forEach(b => { b.g.visible = true; b.glow.visible = b.beam.visible = b.p.visible = true; });
       this.renderer.compile(this.scene, this.camera);
     } catch (e) { console.warn('warm-up compile failed', e); }
-    this.toys.warm(false); this.bayObjs.forEach(b => b.g.visible = false);
+    this.toys.warm(false); this.events.warm(false); this.bayObjs.forEach(b => b.g.visible = false);
   }
   resize() {
     const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false);
@@ -140,6 +142,7 @@ class Game {
       const open = this.state === 'scramble';
       b.glow.visible = b.beam.visible = b.p.visible = open && !bay.taken;
       b.cones.forEach(c => c.visible = !open);
+      this.events.decorateBay(b, bay); // campervan: gold reserved space
     });
   }
 
@@ -167,6 +170,7 @@ class Game {
       const r = this.state === 'scramble' ? 6 + Math.sin(t * 8) * 1.5 : 4; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     }
     if (this.van) { const [x, y] = tp(this.van.x, this.van.y); ctx.fillStyle = '#ff4d4d'; ctx.font = '900 14px Nunito'; ctx.fillText('!', x - 3, y + 5); }
+    this.events.drawMinimap(ctx, tp, t, false);
     for (const c of this.cars) {
       if (c.state === 'out') continue; const [x, y] = tp(c.x, c.y);
       ctx.save(); ctx.translate(x, y); ctx.rotate(-c.h);
@@ -174,6 +178,7 @@ class Game {
       ctx.beginPath(); if (c.isPlayer) { ctx.moveTo(9, 0); ctx.lineTo(-6, 6); ctx.lineTo(-6, -6); } else ctx.rect(-5, -3.5, 10, 7);
       ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     }
+    this.events.drawMinimap(ctx, tp, t, true); // fog static goes over everything
   }
 
   // ------------------------------------------------------------------ input
@@ -248,6 +253,7 @@ class Game {
     if (!c || (c._honkT && performance.now() - c._honkT < 500)) return; c._honkT = performance.now();
     const d = this.player ? Math.hypot(c.x - this.player.x, c.y - this.player.y) : 30;
     this.audio.sfx('horn', { vol: c.isPlayer ? .9 : Math.max(0, .7 - d / 70), rate: c.isPlayer ? 1 : rand(.85, 1.15) });
+    this.events?.onHonk(c); // shoos the Verulamium ducks
     if (c.isPlayer) for (const o of this.cars) { // startle cars in front
       if (o === c || !o.ai) continue; const dx = o.x - c.x, dy = o.y - c.y, f = dx * Math.cos(c.h) + dy * Math.sin(c.h);
       if (f > 0 && f < 18 && Math.hypot(dx, dy) < 20) { o.jump = .35; o.ai.react = Math.max(o.ai.react, .4); }
@@ -342,7 +348,7 @@ class Game {
     const pc = PLAYER_CARS[this.pickIdx];
     this.spawnCars([{ ...pc, name: 'YOU', isPlayer: false, p: { cruise: 9, race: 13, react: [.3, .6] } }, ...RIVALS.slice(0, 7).map(r => ({ ...r }))]);
     this.cars.forEach(c => c.label.visible = false);
-    this.player = null; this.bays = []; this.showBays(); this.removeHazards(); this.resetFun();
+    this.player = null; this.bays = []; this.showBays(); this.removeHazards(); this.resetFun(); this.events.reset();
     this.residents.setOpen(new Set());
     this.attractCar = this.cars[0];
     $('hud').classList.add('hidden');
@@ -363,7 +369,7 @@ class Game {
     this.round = 0; this.stats = { bumps: 0, rounds: 0, start: performance.now(), parks: 0, styles: 0, steals: 0, coins: 0, items: 0, itemHits: 0, pickups: 0, alarms: 0, drifts: 0, fines: 0, bestCombo: 0 };
     this.score = this.scoreShown = 0; this.coinsThisGame = 0; this.combo = 0; this.comboT = 9; this._ended = false; this._ffSaid = 0;
     $('score').textContent = '0'; $('coinsLbl').textContent = '£0'; $('combo').classList.add('hidden');
-    this.player.canDrift = true; this.player.siren = pc.id === 'panda'; this.resetFun(); this.updateItemBtn();
+    this.player.canDrift = true; this.player.siren = pc.id === 'panda'; this.resetFun(); this.events.reset(); this.updateItemBtn();
     pev('game_start', { carId: pc.id, gid: this.gen });
     this.trackOrder = (this.audio.am.music?.round || []).map((_, i) => i).sort(() => Math.random() - .5);
     this.audio.stopMusic(); this.audio.engineStart();
@@ -457,6 +463,7 @@ class Game {
     this.chatterAt = this.musicLeft > 13 && this.fakeIn < 0 && Math.random() < .45 ? rand(3, 5) : -1;
     // hazards from round 2
     if (this.round >= 2 && this.bays.length > 1 && Math.random() < .65) this.spawnHazard(Math.random() < .55 ? 'bin' : 'van');
+    this.events.planRound(); // 1-2 random events this round
   }
   stopMusic() {
     this.state = 'scramble'; this.timer = SCRAMBLE_T; this._shownT = null; this.faking = false; this.scrT = 0; this.scrReal = performance.now();
@@ -471,6 +478,7 @@ class Game {
     this.toys.clearCoins(); this.combo = 0; this._lastMult = 1; $('combo').classList.add('hidden');
     this.showBays();
     for (const c of this.cars) if (c.ai && c.state === 'drive') { c.ai.react = rand(...c.ai.p.react) * (this.aggro ? .6 : 1); c.ai.pending = true; }
+    this.events.onScramble(); // campervan's secret space appears now; maybe a scramble event later
   }
   fakeOut() { // record scratch... then "only joking!"
     this.faking = true; this.audio.el?.pause(); this.audio.sfx('record_scratch', { vol: 1 });
@@ -484,7 +492,7 @@ class Game {
     }, 1000);
   }
   aiPick(c) {
-    const free = this.bays.filter(b => !b.taken);
+    const free = this.bays.filter(b => !b.taken && !(b.reservedFor && b.reservedFor !== c)); // campervan bays are the player's
     if (!free.length) { c.ai.mode = 'cruise'; c.ai.repath(); return; }
     const pr = this.world.project(c.x, c.y);
     let best = null;
@@ -493,6 +501,7 @@ class Game {
       let cost = r.cost + rand(0, 25);
       for (const o of this.cars) if (o !== c && o.ai?.target === b) cost += 18; // someone's already heading there
       if (this.player && this.player.state === 'drive') { const dp = Math.hypot(this.player.x - b.x, this.player.y - b.y); if (dp < 12) cost += 10; }
+      if (c.huntT > 0 && b === this.playerTarget) cost -= 80; // WhatsApp: race the player for their space
       if (!best || cost < best.cost) best = { cost, b };
     }
     c.ai.target = best ? best.b : null; c.ai.repath();
@@ -525,6 +534,7 @@ class Game {
   removeHazards() {
     if (this.bin) { this.scene.remove(this.bin.obj); if (this.bin.bay) this.bin.bay.blockedByBin = false; this.bin = null; }
     if (this.van) { this.scene.remove(this.van.obj); this.van.lights.intensity = 0; this.world.blocked.delete(this.van.e.i); this.van = null; }
+    this.events?.endRound();
   }
 
   // ------------------------------------------------------------------ rivals list
@@ -565,11 +575,13 @@ class Game {
       if (frozen) ctl = C_BRAKE;
       else if (c.clampT > 0) { c.clampT -= dt; ctl = C_BRAKE; }
       else if (c.spinT > 0) ctl = C_SPIN;
+      else if (c.holdT > 0) ctl = this.events.holdControl(c, dt); // Ocado call / pulled over for blue lights
       else if (c.isPlayer && !c.ai) ctl = this.playerControl(dt);
       else ctl = c.ai.control(dt, this);
       c.physics(dt, ctl);
       if (c.isPlayer) { this.audio.engineSet(c.speed, true); this.driftTick(c); }
     }
+    if (st === 'music' || st === 'scramble') this.events.update(dt); // random events: NPCs move before collisions
     this.collide(dt);
     // keep-moving rule & claims
     for (const c of this.cars) {
@@ -614,10 +626,10 @@ class Game {
   }
   // SNAP PARK: close to a free space and slow enough -> you're in. AIs get a bigger assist for their target.
   tryClaim(c) {
-    const sp = Math.abs(c.speed); if (sp >= SNAP_V) return;
+    const sp = Math.abs(c.speed); if (sp >= SNAP_V || c.holdT > 0) return;
     const tgt = c.ai?.target;
     for (const b of this.bays) {
-      if (b.taken || b.blockedByBin) continue;
+      if (b.taken || b.blockedByBin || (b.reservedFor && b.reservedFor !== c)) continue;
       const dx = c.x - b.x, dy = c.y - b.y; if (dx > 7 || dx < -7 || dy > 7 || dy < -7) continue;
       const d = Math.hypot(dx, dy);
       if (d < SNAP_R || (b === tgt && d < AI_SNAP_R && sp < AI_SNAP_V)) { this.claim(c, b); return; }
@@ -633,7 +645,7 @@ class Game {
       if (aim && d < vd) { vd = d; victim = o; }
     }
     const rev = c.speed < -.8, slide = !!(c.drift || c.driftT > 0 || c.slide > 2);
-    b.taken = c; c.bay = b; c.state = 'parking'; c.parkT = 0;
+    b.taken = c; c.bay = b; c.state = 'parking'; c.parkT = 0; this.events.onClaim(c, b);
     c.parkDur = forced ? Math.min(.9, SNAP_T + Math.hypot(b.x - c.x, b.y - c.y) / 60) : SNAP_T;
     c.from = { x: c.x, y: c.y, h: c.h };
     const alt = wrap(b.h + Math.PI); c.toH = Math.abs(wrap(b.h - c.h)) < Math.abs(wrap(alt - c.h)) ? b.h : alt;
@@ -708,8 +720,9 @@ class Game {
       const pairs = [];
       for (const b of free) for (const c of un) pairs.push([Math.hypot(c.x - b.x, c.y - b.y), b, c]);
       pairs.sort((a, b) => a[0] - b[0]);
-      for (const [, b, c] of pairs) if (!b.taken && c.state === 'drive') this.claim(c, b, true);
+      for (const [, b, c] of pairs) if (!b.taken && c.state === 'drive' && !(b.reservedFor && b.reservedFor !== c)) this.claim(c, b, true);
     }
+    this.events.endRound(); // unblock streets, clear AI flags (potholes stay)
     this.state = 'resolve';
     if (this._parkedAt) { this.metrics.parkToResolve.push((performance.now() - this._parkedAt) / 1000); this._parkedAt = 0; }
     this.metrics.rounds++;
@@ -803,6 +816,8 @@ class Game {
 
   collide(dt) {
     const W = this.world, cars = this.cars.filter(c => c.state === 'drive' || c.state === 'parked' || c.state === 'parking');
+    this.events.addNpcs(cars); // school-run Range Rovers
+    const evs = this.events.statics; // event props: dog walker, ducks, bin lorry, camera van, ambulance
     for (const c of cars) {
       if (c.state !== 'drive') continue;
       let fx = c.circles();
@@ -823,13 +838,21 @@ class Game {
             const vn = c.vx * nx + c.vy * ny; if (vn < 0) { c.vx -= vn * nx * 1.4; c.vy -= vn * ny * 1.4; this.impact(c, o.a ? o : 'static', -vn, o.x + nx * o.r, o.y + ny * o.r); }
           }
         }
+        for (let k = 0; k < evs.length; k++) {
+          const o = evs[k], dx = q.x - o.x, dy = q.y - o.y, m = q.r + o.r; if (dx > m || dx < -m || dy > m || dy < -m) continue;
+          const dd = Math.hypot(dx, dy); if (dd >= m || dd < 1e-4) continue;
+          const nx = dx / dd, ny = dy / dd, pen = m - dd; c.x += nx * pen; c.y += ny * pen;
+          const vn = c.vx * nx + c.vy * ny;
+          if (vn < 0) { c.vx -= vn * nx * 1.5; c.vy -= vn * ny * 1.5; if (!o.kind) this.impact(c, 'static', -vn, o.x + nx * o.r, o.y + ny * o.r); }
+          if (o.kind) this.events.touch(c, o, -vn); // dog walker / ducks: bark, quack, penalty
+        }
       }
     }
     // car vs car
     for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
       const a = cars[i], b = cars[j];
       if (Math.abs(a.x - b.x) > 7 || Math.abs(a.y - b.y) > 7) continue;
-      const ma = a.state === 'drive' ? a.mass : 1e3, mb = b.state === 'drive' ? b.mass : 1e3;
+      const ma = a.state === 'drive' ? a.mass * (a.immuneT > 0 ? 5 : 1) : 1e3, mb = b.state === 'drive' ? b.mass * (b.immuneT > 0 ? 5 : 1) : 1e3; // permit: rivals bounce off
       if (ma >= 1e3 && mb >= 1e3) continue;
       for (const p of a.circles()) for (const q of b.circles()) {
         const dx = p.x - q.x, dy = p.y - q.y, dd = Math.hypot(dx, dy), m = p.r + q.r;
@@ -892,8 +915,9 @@ class Game {
     if (!got) return;
     this.combo += got; this.comboT = 0; this.stats.bestCombo = Math.max(this.stats.bestCombo, this.combo);
     const mult = Math.min(5, 1 + Math.floor((this.combo - 1) / 5));
-    this.coinsThisGame += got; this.stats.coins += got;
-    this.addScore(10 * mult * got, this.toys.lastX, this.toys.lastY, '', 'coin');
+    const em = this.events.coinMul; // market day: coins worth double
+    this.coinsThisGame += got * em; this.stats.coins += got;
+    this.addScore(10 * mult * got * em, this.toys.lastX, this.toys.lastY, '', 'coin');
     this.fx.sparkle(this.toys.lastX, this.toys.lastY);
     this.audio.sfx('coin', { vol: .7, rate: 1 + Math.min(.7, this.combo * .035) });
     $('coinsLbl').textContent = '£' + this.coinsThisGame;
@@ -954,6 +978,8 @@ class Game {
     else if (it === 'cones') this.dropCones(c);
   }
   clampTarget(c, cone, maxD = 40) {
+    const P = this.player; // WhatsApp: hunting rivals aim at you if you're anywhere near
+    if (c.huntT > 0 && P && P !== c && P.state === 'drive' && !(P.clampT > 0) && Math.hypot(P.x - c.x, P.y - c.y) < maxD) return P;
     let best = null, bd = maxD; const fx = Math.cos(c.h), fy = Math.sin(c.h);
     for (const o of this.cars) {
       if (o === c || o.state !== 'drive' || o.clampT > 0) continue;
@@ -984,6 +1010,7 @@ class Game {
     }
   }
   applyClamp(o, src, m) {
+    if (o.immuneT > 0) { this.toys.freeClamp(m); this.fx.sparks(o.x, o.y, 10); this.juice.pop(o.x, o.y, 'PERMIT HOLDER!', 'turbo', 3, 1); return; } // residents' permit
     if (o.clampObj) this.toys.freeClamp(o.clampObj);
     o.clampT = 3; o.clampObj = m; o.vx *= .1; o.vy *= .1; o.jump = .4; o.drift = false; o.driftT = 0; o.boostT = 0;
     const d = this.distToPlayer(o);
@@ -1001,7 +1028,7 @@ class Game {
     this.audio.sfx('car_alarm', { vol: mine ? .9 : Math.max(0, .6 - this.distToPlayer(c) / 70) });
     if (mine || this.distToPlayer(c) < 14) this.shake = Math.max(this.shake || 0, .6);
     for (const o of this.cars) {
-      if (o === c || o.state !== 'drive') continue;
+      if (o === c || o.state !== 'drive' || o.immuneT > 0) continue;
       const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy); if (d > 10 || d < .01) continue;
       const k = 1 - d / 10, nx = dx / d, ny = dy / d;
       o.vx += nx * (5 + 11 * k); o.vy += ny * (5 + 11 * k); o.jump = .4;
@@ -1054,7 +1081,7 @@ class Game {
   coneHit(q, c) {
     const sp = Math.hypot(c.vx, c.vy);
     q.fly = true; q.flyEnd = q.age + 1.6; q.vx = c.vx * 1.2 + (q.x - c.x) * 2; q.vy = c.vy * 1.2 + (q.y - c.y) * 2; q.vz = 6 + sp * .4;
-    c.vx *= .55; c.vy *= .55; this.spinOut(c, .8);
+    if (!(c.immuneT > 0)) { c.vx *= .55; c.vy *= .55; } this.spinOut(c, .8);
     this.audio.sfx('cone_hit', { vol: c === this.player ? 1 : Math.max(0, .6 - this.distToPlayer(c) / 70) });
     this.fx.poof(q.x, q.y, .6, 0xff7a1a, 8);
     if (c === this.player) this.shake = Math.max(this.shake || 0, .7);
@@ -1062,6 +1089,7 @@ class Game {
     if (q.owner === this.player && c !== this.player) { this.addScore(100, c.x, c.y, 'CONED!', 'hit'); pev('item_hit', { item: 'cones' }); this.stats.itemHits++; }
   }
   spinOut(c, secs) {
+    if (c.immuneT > 0) return; // residents' permit
     c.spinT = secs; c.spinV = (Math.random() < .5 ? -1 : 1) * (8 + Math.random() * 4); c.drift = false; c.driftT = 0;
     if (c.ai) c.ai.stuck = 0;
     this.audio.sfx('spin_out', { vol: c === this.player ? .8 : Math.max(0, .5 - this.distToPlayer(c) / 70) });
@@ -1069,7 +1097,7 @@ class Game {
   // simple AI item rules: turbo on straights to the target, clamp a rival near the same space, alarm when crowded, cones when followed
   aiItem(c, dt) {
     if (c.state !== 'drive' || c.clampT > 0 || c.spinT > 0) return;
-    c.itemHold = (c.itemHold || 0) + dt; if (c.itemHold < 1.2) return;
+    c.itemHold = (c.itemHold || 0) + dt; if (c.itemHold < (c.huntT > 0 ? .4 : 1.2)) return;
     if ((c.itemCd = (c.itemCd || 0) - dt) > 0) return; c.itemCd = this.aggro ? .25 : .5;
     const scr = this.state === 'scramble', ag = this.aggro, impatient = c.itemHold > (ag ? 5 : 10), tg = c.ai.target;
     let use = false;
@@ -1224,6 +1252,7 @@ class Game {
     this.bayGlowMat.opacity = .25 + s * .5;
     this.bayObjs.forEach((b, i) => { b.p.position.y = 5 + Math.sin(t * 3 + i) * .5; });
     this.toys.update(dt, t);
+    this.events.sync(dt, t);
     // wheel clamps sit on the front right wheel
     for (const c of this.cars) {
       const m = c.clampObj; if (!m) continue;
@@ -1288,6 +1317,7 @@ class Game {
 const game = new Game();
 window.__game = game;
 window.__autopilot = () => { const c = game.player; c.ai = new AIDriver(c, game.world, { cruise: 10, race: 14, react: [.2, .5] }); c.ai.setCruise(); c.canDrift = false; };
+window.__event = (id) => game.events.force(id); // debug: force a random event by id (see EVENTS in events.js)
 window.__give = (item) => { if (game.player) { game.giveItem(game.player, item || ITEM_KEYS[0]); game.rollT = 0; game.updateItemBtn(); } }; // debug
 game.boot().catch(err => {
   console.error(err);

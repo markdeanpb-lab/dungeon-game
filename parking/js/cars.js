@@ -181,6 +181,9 @@ export class Car {
     // v2 fun state: boost (espresso / mini-turbo), drift, spin-out, held item
     this.boostT = 0; this.boostMul = 1; this.spinT = 0; this.spinV = 0; this.clampT = 0;
     this.canDrift = false; this.drift = false; this.driftHold = 0; this.driftT = 0; this.driftDone = 0; this.item = null;
+    // v3 random events (events.js): speedMul (sat-nav), immuneT (residents' permit), holdT/holdMode (frozen by Ocado /
+    // pulled over for blue lights, main.js swaps in events.holdControl), wobbleT (cathedral bells), huntT (WhatsApp).
+    this.speedMul = 1; this.immuneT = 0; this.holdT = 0; this.wobbleT = 0; this.huntT = 0;
   }
   get speed() { return this.vx * Math.cos(this.h) + this.vy * Math.sin(this.h); }
   circles() { const fx = Math.cos(this.h), fy = Math.sin(this.h); return this.offs.map(t => ({ x: this.x + fx * t, y: this.y + fy * t, r: this.r })); }
@@ -191,7 +194,7 @@ export class Car {
     const st = this.stats, fx = Math.cos(this.h), fy = Math.sin(this.h);
     let vf = this.vx * fx + this.vy * fy, vl = this.vx * -fy + this.vy * fx;
     const boosting = this.boostT > 0; if (boosting) this.boostT -= dt;
-    const vmax = st.speed * (boosting ? this.boostMul : 1), accel = st.accel * (boosting ? 2.2 : 1);
+    const vmax = st.speed * this.speedMul * (boosting ? this.boostMul : 1), accel = st.accel * (boosting ? 2.2 : 1);
     let a = 0;
     if (ctl.throttle > 0 || (boosting && !ctl.brake && ctl.throttle >= 0)) a = accel * Math.max(boosting ? .8 : 0, ctl.throttle) * Math.max(0, 1 - vf / vmax) + (vf < 0 ? 14 : 0);
     else if (ctl.throttle < 0) a = vf > .5 ? -16 : accel * .7 * ctl.throttle * Math.max(0, 1 + vf / (vmax * .45));
@@ -286,18 +289,22 @@ export class AIDriver {
       const p = this.path[i]; acc = Math.hypot(p.x - c.x, p.y - c.y);
       if (acc >= look) { tgt = p; break; }
     }
+    // WhatsApp event: while the music plays, a hunting rival leaves its route and goes for the player
+    const pl = game.player, hunt = c.huntT > 0 && this.mode === 'cruise' && pl && pl !== c && pl.state === 'drive' && Math.abs(pl.x - c.x) < 30 && Math.abs(pl.y - c.y) < 30;
+    if (hunt) tgt = pl;
     const want = Math.atan2(tgt.y - c.y, tgt.x - c.x), da = wrap(want - c.h);
     // speed target
-    let vmax = this.mode === 'cruise' ? this.p.cruise + (this.aggro ? 1 : 0) : this.p.race + (game.timer < 20 ? 2.5 : 0) + (this.aggro ? 1.5 : 0);
+    let vmax = hunt ? this.p.race : this.mode === 'cruise' ? this.p.cruise + (this.aggro ? 1 : 0) : this.p.race + (game.timer < 20 ? 2.5 : 0) + (this.aggro ? 1.5 : 0);
+    if (c.wobbleT > 0) vmax *= .7; // cathedral bells: distracted
     const far = this.path[Math.min(this.path.length - 1, this.idx + 7)], fa = Math.abs(wrap(Math.atan2(far.y - c.y, far.x - c.x) - c.h));
     if (fa > .45) vmax *= Math.max(.35, 1 - (fa - .45));
     if (this.mode === 'seek') {
       const end = this.path[this.path.length - 1], dEnd = Math.hypot(end.x - c.x, end.y - c.y);
       if (dEnd < 22) vmax = Math.min(vmax, 4.6 + dEnd * .42); // snap-park assist takes over inside 7 m
     }
-    // don't drive into the car in front
-    for (const o of game.cars) {
-      if (o === c || o.state === 'out') continue;
+    // don't drive into the car in front (events.traffic() adds the school-run Range Rovers)
+    for (const o of game.events ? game.events.traffic() : game.cars) {
+      if (o === c || o.state === 'out' || (hunt && o === pl)) continue;
       const dx = o.x - c.x, dy = o.y - c.y, fx = Math.cos(c.h), fy = Math.sin(c.h);
       const fwd = dx * fx + dy * fy, lat = Math.abs(-dx * fy + dy * fx);
       if (fwd <= 0 || fwd > 16 || this.pushT > 0) continue;
@@ -307,8 +314,15 @@ export class AIDriver {
       else if (!same && lat < (o.W + c.W) / 2 - .45) vmax = Math.min(vmax, gap);
       else if (!same && lat < (o.W + c.W) / 2 + .6) vmax = Math.min(vmax, 5.5);
     }
+    // random-event stop lines (dog walker, ducks, red light): queue up behind them and don't count it as stuck
+    this.waitOk = false;
+    const stops = game.events?.stops;
+    if (stops) for (let i = 0; i < stops.length; i++) {
+      const o = stops[i], dx = o.x - c.x, dy = o.y - c.y, fx = Math.cos(c.h), fy = Math.sin(c.h), fwd = dx * fx + dy * fy;
+      if (fwd <= 0 || fwd > 18 || Math.abs(-dx * fy + dy * fx) > o.r + c.W / 2 || o.skip?.has(c)) continue;
+      vmax = Math.min(vmax, Math.max(0, (fwd - c.L / 2 - o.r - .5) * 1.2)); if (o.wait) this.waitOk = true;
+    }
     // the Panda Car's siren: anyone in front of it slows right down and lets it through
-    const pl = game.player;
     if (pl && pl.siren && pl !== c && pl.state === 'drive' && pl.speed > 2) {
       const dx = c.x - pl.x, dy = c.y - pl.y, fx = Math.cos(pl.h), fy = Math.sin(pl.h);
       const f = dx * fx + dy * fy, l = Math.abs(-dx * fy + dy * fx);
@@ -341,6 +355,7 @@ export class AIDriver {
       return out;
     }
     out.steer = Math.max(-1, Math.min(1, da * 2.2));
+    if (c.wobbleT > 0) { this.wob = (this.wob || 0) + dt * 5.5; out.steer = Math.max(-1, Math.min(1, out.steer + Math.sin(this.wob) * .8 + Math.sin(this.wob * 2.3) * .3)); }
     const vf = c.speed;
     if (vf < vmax) out.throttle = Math.min(1, (vmax - vf) * .6 + .15); else out.brake = Math.min(1, (vf - vmax) * .3);
     // stuck? (no progress for a while, whatever the reason)
