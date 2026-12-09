@@ -1,6 +1,12 @@
 """Build assets/map.json from OpenStreetMap extracts (c) OpenStreetMap contributors, ODbL.
 Usage: python3 build_map.py map2.osm map3.osm > ../assets/map.json
-Coordinates: metres, x = east, y = north, origin at LAT0/LON0."""
+Coordinates: metres, x = east, y = north, origin at LAT0/LON0.
+
+Gameplay data (roads, road graph, road/pavement polygons) comes first and is unchanged by the town
+pass. The 'town' key is render-only: procedurally laid-out Victorian terraces (houses with setback,
+eaves height, material, layout, door colour, bay, outrigger, chimney flags), back-garden plots,
+fences, frontage walls, sheds, bollards, telegraph poles and wires, decorative side streets and car
+parks. 'buildings' then holds only the OSM buildings the terraces did not replace."""
 import sys, json, math, xml.etree.ElementTree as ET
 from shapely.geometry import LineString, Polygon, box, Point
 from shapely.ops import unary_union

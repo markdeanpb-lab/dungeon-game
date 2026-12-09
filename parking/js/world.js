@@ -1,7 +1,6 @@
-// World: builds the St Albans streets from map.json (OpenStreetMap), road graph, kerbside slots, collision field.
+// World: builds the St Albans streets from map.json (OpenStreetMap + procedural Victorian terraces), road graph, kerbside slots, collision field.
 import * as THREE from 'three';
 import * as TX from './textures.js';
-import { mergeGeometries } from './lib/BufferGeometryUtils.js';
 
 export const v3 = (x, y, h = 0) => new THREE.Vector3(x, h, -y); // world (x east, y north, h up) -> three
 

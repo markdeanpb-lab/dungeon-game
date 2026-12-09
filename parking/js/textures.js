@@ -1,4 +1,4 @@
-// Procedural canvas textures: brick facades, slate, grass, asphalt, paving, signs, particles.
+// Procedural canvas textures: the town atlas (facades, roofs, gardens), grass, asphalt, paving, signs, particles.
 import * as THREE from 'three';
 
 let maxAniso = 4;
@@ -279,21 +279,6 @@ export function townAtlas(shops = []) {
   const t = tex(cv, false);
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
-}
-
-export function slate(seed = 3) {
-  const W = 256, H = 256, [c, x] = canvas(W, H), r = rnd(seed);
-  x.fillStyle = '#5b6170'; x.fillRect(0, 0, W, H);
-  const th = 16, tw = 22;
-  for (let row = 0; row * th < H; row++) {
-    for (let col = -1; col * tw < W; col++) {
-      const off = row % 2 ? tw / 2 : 0, v = (r() - .5) * .25;
-      x.fillStyle = v > 0 ? `rgba(200,210,230,${v})` : `rgba(0,0,10,${-v})`;
-      x.fillRect(col * tw + off + 1, row * th + 1, tw - 2, th - 2);
-    }
-    x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, row * th + th - 2, W, 2);
-  }
-  return tex(c);
 }
 
 export function grass(seed = 5) {
