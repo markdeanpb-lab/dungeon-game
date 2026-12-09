@@ -409,10 +409,11 @@ export class Events {
     const g = this.g; if (!this.focus()) return false;
     let pGood = this.mood < 0 ? .66 : this.mood > 0 ? .36 : .5;
     if ((g.combo || 0) >= 10) pGood = Math.min(pGood, .34);
-    const wantGood = Math.random() < pGood;
+    const R = g.rng || Math.random; // UI hook: seeded on the Daily Street so everyone gets the same events
+    const wantGood = R() < pGood;
     for (const good of [wantGood, !wantGood]) {
       const ids = IDS.filter(id => { const d = EVENTS[id]; return d.good === good && d.ph.includes(phase) && !this.recent.includes(id) && !this.isActive(id) && (g.round > 1 || d.gentle); });
-      for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+      for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
       for (const id of ids) if (this.fire(id, false)) return true;
     }
     return false;
@@ -462,7 +463,7 @@ export class Events {
       el.classList.add('out');
       if (!a.ended && !a.done && this.chipLabel(a) !== null) this.showChip(a);
       this.g.after(() => this.nextCard(), 330);
-    }, 3000);
+    }, 2000); // UI: the card is the one channel for an event; ~2 s, then a tiny ring icon if the effect lasts
   }
   chipLabel(a) { // null = no chip
     if (a.id === 'campervan') return a.pending ? 'AT STOP' : a.bay && a.bay.reservedFor ? 'YOURS' : null;

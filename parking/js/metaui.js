@@ -9,6 +9,16 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 // stat bar ranges across the whole garage
 const STAT_BARS = [['Speed', 'speed', 12.5, 19], ['Accel', 'accel', 6, 11.5], ['Grip', 'turn', .45, .8], ['Weight', 'mass', .8, 3.3]];
+const ord = (p) => p + (p % 10 === 1 && p !== 11 ? 'st' : p % 10 === 2 && p !== 12 ? 'nd' : p % 10 === 3 && p !== 13 ? 'rd' : 'th');
+const ls = { // same 'kye_' JSON keys as main.js's store
+  get(k, d) { try { const v = localStorage.getItem('kye_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('kye_' + k, JSON.stringify(v)); } catch { } },
+};
+// Daily Street: one seeded game per local calendar day. #1 = 1 Jan 2026.
+const DAY0 = Date.UTC(2026, 0, 1);
+export function dailyNo(d = new Date()) { return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - DAY0) / 864e5) + 1; }
+const dailySeed = (n) => (Math.imul(n, 2654435761) ^ 0x5eed1234) >>> 0;
+const MAX_MATES = 5, MATE_LEN = 12;
 
 export class MetaUI {
   constructor(game, cars) {
@@ -26,6 +36,12 @@ export class MetaUI {
       this._rankT = setTimeout(() => this.renderTop(), 2500);
     };
     $('dpClaim').onclick = () => this.claimDaily();
+    // Daily Street, mates, share
+    $('bDaily').onclick = () => { this.click(); const n = dailyNo(); game.newGame({ seed: dailySeed(n), daily: n }); };
+    $('bMates').onclick = () => { this.click(); this.openMates(); };
+    $('mSave').onclick = () => this.saveMates();
+    $('matesPop').addEventListener('pointerdown', e => { if (e.target === $('matesPop')) this.saveMates(); });
+    $('bShare').onclick = () => { this.click(); this.share(); };
     $('dailyPop').addEventListener('pointerdown', e => { if (e.target === $('dailyPop')) this.closeDaily(); });
     $('result').addEventListener('pointerdown', e => { if (this.resAnim && !e.target.closest('button')) this.skip = true; });
     // refresh whenever the menu becomes visible (toMenu, back buttons, tune-in)
@@ -55,9 +71,28 @@ export class MetaUI {
     this.view = this.g.pickIdx; this.shownCoins = progress.coins;
     this.renderMenu();
     clearTimeout(this._dailyT);
-    if (progress.daily().can && !this._dailyAuto) { this._dailyAuto = true; this._dailyT = setTimeout(() => { if (!$('menu').classList.contains('hidden')) this.openDaily(); }, 700); }
+    if (progress.daily().can && !this._dailyAuto && progress.stats().games > 0) { // not on the very first launch
+      this._dailyAuto = true; this._dailyT = setTimeout(() => { if (!$('menu').classList.contains('hidden')) this.openDaily(); }, 700); }
   }
-  renderMenu() { this.renderTop(); this.renderPick(); this.renderMissions($('mMissions'), progress.missions(), true); }
+  renderMenu() { this.renderTop(); this.renderPick(); this.renderMissions($('mMissions'), progress.missions(), true); this.renderModes(); }
+  renderModes() { // DAILY #n (✓ 4th once played) and MATES (n added)
+    const n = dailyNo(), rec = ls.get('dailyStreet', null), done = rec && rec.n === n;
+    $('bDaily').classList.toggle('done', !!done);
+    $('bDailyS').textContent = done ? `✓ ${ord(rec.place)}/${rec.total}` : `#${n}`;
+    const m = ls.get('mates', []).filter(Boolean).length;
+    $('bMatesS').textContent = m ? `${m} added` : 'Add names';
+  }
+  // ---------------------------------------------------------------- mates as rivals
+  openMates() {
+    const m = ls.get('mates', []);
+    $('mateIns').innerHTML = Array.from({ length: MAX_MATES }, (_, i) =>
+      `<input type="text" maxlength="${MATE_LEN}" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Mate ${i + 1}" aria-label="Mate ${i + 1}" value="${esc(m[i] || '')}">`).join('');
+    $('matesPop').classList.remove('hidden');
+  }
+  saveMates() {
+    const names = [...$('mateIns').querySelectorAll('input')].map(i => i.value.replace(/\s+/g, ' ').trim().slice(0, MATE_LEN)).filter(v => v && v.toLowerCase() !== 'you');
+    ls.set('mates', names); $('matesPop').classList.add('hidden'); this.renderModes();
+  }
   renderTop() {
     const r = progress.rank();
     $('mLv').textContent = r.level; $('mRankT').textContent = r.title;
@@ -131,21 +166,21 @@ export class MetaUI {
     const tag = $('pTag'); tag.className = 'pk-tag' + (own ? '' : ' lock'); tag.textContent = own ? (c.price ? 'OWNED' : 'FREE') : `🔒 £${fmt(c.price)}`;
     $('pStats').innerHTML = STAT_BARS.map(([n, k, lo, hi]) => {
       const v = c.stats[k], f = clamp01((v - lo) / (hi - lo));
-      return `<span>${n}</span><div class="sb"><i style="width:${Math.round(8 + f * 92)}%"></i></div><span class="sv">${Math.round(1 + f * 9)}</span>`;
+      return `<span>${n}</span><div class="sb"><i style="width:${Math.round(8 + f * 92)}%"></i></div>`;
     }).join('') + (c.perk ? `<div class="pk-perk" style="grid-column:1/-1">★ ${esc(c.perk)}</div>` : '');
     const foot = $('pFoot');
-    if (own) foot.innerHTML = `<div class="pk-own">✔ ${progress.selected === c.id ? 'Selected: ready to drive' : 'In your garage'}</div>`;
+    if (own) foot.innerHTML = `<div class="pk-own">✔ ${progress.selected === c.id ? 'Selected' : 'Owned'}</div>`;
     else if (progress.canAfford(c.id)) {
       foot.innerHTML = `<span class="pk-lockic">🔓</span><button class="pk-buy wide" id="pBuy"><span class="coin">£</span>BUY ${fmt(c.price)}</button>`;
       $('pBuy').onclick = (e) => { e.stopPropagation(); this.buy(c.id, $('pBuy')); };
     } else {
       const f = clamp01(progress.coins / c.price);
-      foot.innerHTML = `<span class="pk-lockic">🔒</span><div class="pk-need"><div class="nt"><span>£${fmt(progress.coins)} of <b>£${fmt(c.price)}</b></span><span>£${fmt(c.price - progress.coins)} to go</span></div><div class="nb"><i style="width:${(f * 100).toFixed(1)}%"></i></div></div>`;
+      foot.innerHTML = `<span class="pk-lockic">🔒</span><div class="pk-need"><div class="nt"><b>£${fmt(c.price - progress.coins)}</b><span>to go</span></div><div class="nb"><i style="width:${(f * 100).toFixed(1)}%"></i></div></div>`;
     }
     $('pDots').innerHTML = this.cars.map((x, i) => `<i class="${i === this.view ? 'on' : progress.owns(x.id) ? 'ok' : 'lk'}"></i>`).join('');
     const sel = this.cars[this.g.pickIdx];
     const st = progress.stats();
-    $('bPlay').innerHTML = !own ? `PLAY<small>in ${esc(sel.name)}</small>` : st.games ? `PLAY<small>Best ${fmt(st.best)} · ${st.wins} win${st.wins === 1 ? '' : 's'}</small>` : 'PLAY';
+    $('bPlay').innerHTML = !own ? `PLAY<small>in ${esc(sel.name)}</small>` : st.games ? `PLAY<small>Best ${fmt(st.best)}</small>` : 'PLAY';
   }
   buy(id, btn) {
     const before = progress.coins;
@@ -180,20 +215,20 @@ export class MetaUI {
       <span class="m-rw"><span class="coin">£</span>${m.reward}</span></div>`;
   }
   renderMissions(el, list, header) {
-    el.innerHTML = (header ? `<div class="cardh">MISSIONS <span>Complete them for coins</span></div>` : '') + list.map(m => this.missionRow(m)).join('');
+    el.innerHTML = (header ? `<div class="cardh">MISSIONS</div>` : '') + list.map(m => this.missionRow(m)).join('');
   }
 
   // ---------------------------------------------------------------- daily bonus
   openDaily() {
     const d = progress.daily(), pop = $('dailyPop');
-    $('dpStreak').textContent = d.can ? (d.streak > 1 ? `🔥 ${d.streak}-day streak!` : 'Welcome back to AL3!') : `🔥 ${d.streak}-day streak`;
+    $('dpStreak').textContent = d.streak > 1 || !d.can ? `🔥 ${d.streak} day${d.streak === 1 ? '' : 's'}` : `Day ${d.day || 1}`;
     $('dpDays').innerHTML = DAILY.map((amt, i) => {
       const day = i + 1, cls = day < d.day || (!d.can && day === d.day) ? 'past' : day === d.day && d.can ? 'today' : '';
       return `<div class="dp-day ${cls}${day === 7 ? ' d7' : ''}">Day ${day}${day === 7 ? '+' : ''}<span class="coin">£</span><b>${amt}</b></div>`;
     }).join('');
     const nextAmt = DAILY[Math.min(DAILY.length, d.streak + (d.can ? 1 : 1)) - 1];
-    if (d.can) { $('dpClaim').innerHTML = `CLAIM £${d.amount}`; $('dpClaim').disabled = false; $('dpNote').textContent = `Come back tomorrow for £${nextAmt}. Miss a day and the streak starts again.`; }
-    else { $('dpClaim').innerHTML = 'SEE YOU TOMORROW'; $('dpClaim').disabled = false; $('dpNote').textContent = `Tomorrow's bonus: £${nextAmt}. Keep the streak going!`; }
+    $('dpClaim').disabled = false; $('dpNote').textContent = `Tomorrow: £${nextAmt}`;
+    $('dpClaim').innerHTML = d.can ? `CLAIM £${d.amount}` : 'OK';
     pop.classList.remove('hidden');
   }
   closeDaily() { $('dailyPop').classList.add('hidden'); }
@@ -215,17 +250,51 @@ export class MetaUI {
   /** Fill and animate the results screen. `s` = summary from progress.event('game_end'). */
   showResults(s, { won, winner, place, n }) {
     const replay = this._lastSummary === s; this._lastSummary = s;
-    const ord = (p) => p + (p % 10 === 1 && p !== 11 ? 'st' : p % 10 === 2 && p !== 12 ? 'nd' : p % 10 === 3 && p !== 13 ? 'rd' : 'th');
-    $('resIcon').textContent = won ? 'P' : winner ? ord(place) : 'X'; $('resIcon').className = won ? '' : 'lose';
-    if (!won && winner) $('resIcon').style.fontSize = '30px'; else $('resIcon').style.fontSize = '';
-    $('resTitle').textContent = won ? 'You got the space!' : winner ? `${winner.name} wins` : 'You\'re out!';
-    $('resText').textContent = won ? 'Champion of AL3. The neighbours are furious.' : winner ? `${winner.name} bagged the last space. You finished ${ord(place)} of ${n}.` : `You finished ${ord(place)} of ${n}. The Park & Ride bus leaves every 20 minutes.`;
-    $('rSub').textContent = `Best ${fmt(s.best)} · ${s.wins} win${s.wins === 1 ? '' : 's'} · ${s.games} game${s.games === 1 ? '' : 's'}`;
+    // headline: big place, who did you in (your mates' names show here), round grid, Daily tag
+    const R = this.g.run || { grid: [], beat: [] }, by = this.byText(R.by);
+    $('resIcon').textContent = won ? 'P' : ord(place); $('resIcon').className = won ? '' : 'lose';
+    $('resIcon').classList.toggle('ord', !won); $('resIcon').style.fontSize = '';
+    $('resTitle').textContent = won ? 'You won!' : winner ? `${winner.name} wins` : 'You\'re out!';
+    const beat = R.beat.length ? `Beat ${this.names(R.beat)}` : '';
+    $('resText').textContent = won ? 'King of the Kerb' : [by && by[0].toUpperCase() + by.slice(1), beat].filter(Boolean).join(' · ') || `${ord(place)} of ${n}`;
+    $('rSub').textContent = `Best ${fmt(s.best)}`;
+    this.res = { won, place, n, by, grid: R.grid.join('') + (won ? '🏆' : ''), street: R.street, beat: R.beat, daily: R.daily };
+    if (!replay && R.daily) { // Daily Street: the first finish of the day is the one that counts
+      const rec = ls.get('dailyStreet', null);
+      if (!rec || rec.n !== R.daily) ls.set('dailyStreet', { n: R.daily, place, total: n, grid: this.res.grid, by }); else this.res.practice = true;
+    }
+    $('resGrid').innerHTML = (R.daily ? `<span class="rg-tag${this.res.practice ? ' pr' : ''}">${this.res.practice ? 'PRACTICE' : 'DAILY #' + R.daily}</span>` : '') + `<span class="rg-g">${this.res.grid}</span><span class="rg-p">${ord(place)}/${n}</span>`;
     $('rBest').classList.add('hidden'); $('rNudge').classList.add('hidden'); $('lvlPop').classList.add('hidden');
     this.skip = replay; // second showing (after "Watch the rest") jumps straight to the end
     this._run = (this._run || 0) + 1; const run = this._run;
     this.resAnim = true;
     this.animateResults(s, run).catch(e => console.error(e)).finally(() => { if (this._run === run) { this.resAnim = false; this.skip = false; } });
+  }
+  names(list) { return list.length > 2 ? `${list.slice(0, -1).join(', ')} & ${list[list.length - 1]}` : list.join(' & '); }
+  byText(by) { return !by ? '' : by.how === 'clamped' ? `clamped by ${by.name}` : by.how === 'stole' ? `space nicked by ${by.name}` : `pipped by ${by.name}`; }
+  shareText() {
+    const r = this.res; if (!r) return '';
+    const url = location.href.split(/[?#]/)[0];
+    if (r.daily) { // always share the attempt that counted
+      const rec = ls.get('dailyStreet', null), d = rec && rec.n === r.daily ? rec : { n: r.daily, place: r.place, total: r.n, grid: r.grid, by: r.by };
+      return `Kerbside FM Daily #${d.n} ${d.grid} ${ord(d.place)}/${d.total}${d.won || d.place === 1 ? ' — King of the Kerb' : d.by ? ' — ' + d.by : ''}\n${url}`;
+    }
+    const where = r.street ? ` on ${r.street}` : '';
+    const tail = r.won ? ' — King of the Kerb 👑' : r.by ? ` — ${r.by}` : '';
+    const beat = r.beat.length && !r.won ? `\nBeat ${this.names(r.beat.slice(-3))}` : '';
+    return `${r.won ? 'I won' : `I came ${ord(r.place)}/${r.n}`}${where}${tail}${beat}\nKerbside FM ${r.grid}\n${url}`;
+  }
+  async share() {
+    const text = this.shareText(); if (!text) return;
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch { }
+    if (!ok) { // old browsers: copy via a hidden textarea
+      const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0;left:0;top:0'; document.body.appendChild(t); t.select();
+      try { ok = document.execCommand('copy'); } catch { } t.remove();
+    }
+    const el = $('shareToast'); el.textContent = ok ? 'Copied! Send it to your mates' : text; el.classList.remove('hidden');
+    clearTimeout(this._shT); this._shT = setTimeout(() => el.classList.add('hidden'), ok ? 1800 : 6000);
   }
   wait(ms, run) { return new Promise(r => { if (this.skip) return r(); const t0 = performance.now(); const f = () => (this.skip || this._run !== run || performance.now() - t0 >= ms) ? r() : requestAnimationFrame(f); f(); }); }
   async animateResults(s, run) {
