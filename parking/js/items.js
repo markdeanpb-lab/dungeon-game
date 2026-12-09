@@ -12,7 +12,7 @@ export const ITEMS = {
 };
 export const ITEM_KEYS = Object.keys(ITEMS);
 
-const MAX_COINS = 140, MAX_BOXES = 6, MAX_BLINK = 48, MAX_CONES = 9, MAX_CLAMPS = 4, MAX_RINGS = 3;
+const MAX_COINS = 140, MAX_BOXES = 10, MAX_BLINK = 48, MAX_CONES = 9, MAX_CLAMPS = 4, MAX_RINGS = 3;
 const _o = new THREE.Object3D();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -39,6 +39,7 @@ export class Toys {
     this.coins.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.coins.count = 0; this.coins.frustumCulled = false;
     scene.add(this.coins);
     this.cx = new Float32Array(MAX_COINS); this.cy = new Float32Array(MAX_COINS); this.cn = 0;
+    this.coinScale = 1; // market day makes them chunkier (events.js)
     // ---------- mystery boxes ----------
     const boxTex = canvasTex(128, 128, (x, W) => {
       x.fillStyle = '#1f4fd8'; x.fillRect(0, 0, W, W);
@@ -151,6 +152,12 @@ export class Toys {
     }
     this.boxes.count = this.halos.count = this.nBoxes;
   }
+  // Evri event: drop one extra box (on top of the round's boxes) at (x, y); false if the pool is full
+  addBox(x, y) {
+    if (this.nBoxes >= MAX_BOXES) return false;
+    Object.assign(this.bx[this.nBoxes++], { x, y, on: true, t: 0 });
+    this.boxes.count = this.halos.count = this.nBoxes; return true;
+  }
   takeBox(x, y, r) { // index of an active box within r of (x, y), or -1; disables it
     for (let i = 0; i < this.nBoxes; i++) {
       const b = this.bx[i]; if (!b.on) continue;
@@ -176,7 +183,7 @@ export class Toys {
     // coins: spin + bob
     for (let i = 0; i < this.cn; i++) {
       _o.position.set(this.cx[i], 1.2 + Math.sin(t * 3 + i * .7) * .2, -this.cy[i]);
-      _o.rotation.set(0, t * 3.2 + i * .5, 0); _o.scale.setScalar(1); _o.updateMatrix(); this.coins.setMatrixAt(i, _o.matrix);
+      _o.rotation.set(0, t * 3.2 + i * .5, 0); _o.scale.setScalar(this.coinScale); _o.updateMatrix(); this.coins.setMatrixAt(i, _o.matrix);
     }
     if (this.cn) this.coins.instanceMatrix.needsUpdate = true;
     // boxes
