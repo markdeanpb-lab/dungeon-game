@@ -49,3 +49,7 @@ GitHub Actions also builds the APK on every push (see the *Actions* tab → late
 
 Extreme Warfare Revenge © Adam Ryland (freeware). This is an unofficial fan remake for personal use;
 the title artwork and data files come from the original game.
+
+## Also in this repo: Kerb Your Enthusiasm
+
+`parking/` holds a separate game: musical chairs with parking spaces, set on the narrow streets around Bernard Street in St Albans and hosted by the DJ of Kerbside FM. It runs in a phone browser; see [`parking/README.md`](parking/README.md).

@@ -1,0 +1,20 @@
+Kerb Your Enthusiasm - announcer voice clips ("DJ Double Yellow", Kerbside FM 97.4)
+==================================================================================
+
+All clips in this folder are synthetic speech generated locally with:
+
+  Kokoro-82M text-to-speech model by hexgrad
+  https://huggingface.co/hexgrad/Kokoro-82M
+  Licence: Apache License 2.0 (model weights and voicepacks)
+
+Voices used (Kokoro voicepacks, British English, lang_code 'b'):
+  bm_george  - "DJ Double Yellow" (main announcer)
+  bf_emma    - "Traffic Tracy" (a few traffic/news chatter lines)
+
+Grapheme-to-phoneme: misaki (Apache-2.0, hexgrad), espeak-ng fallback (GPL-3.0,
+used as a tool only; no espeak-ng code or data is distributed with the game).
+Post-processing: FFmpeg (high-pass, compression, EQ, EBU R128 loudness
+normalisation to -16 LUFS / -1.5 dBTP), MP3 via LAME.
+
+Scripts written for this game. Kerbside FM, DJ Double Yellow, Traffic Tracy and all
+businesses mentioned are fictional. Regenerate with parking/tools/make_voice.py.

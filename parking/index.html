@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Kerb Your Enthusiasm</title>
+<meta name="claude:search" content="A wacky 3D mobile driving game: musical chairs with car parking spaces. Cars circle narrow terraced streets while a cheeky radio DJ plays music; when the music stops everyone races for a space and the car left without one is out. Touch joystick controls, cartoon 3D graphics, radio announcer voice and music.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1d2b53">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css">
+<script type="importmap">{"imports":{"three":"./js/lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="radio">
+    <div class="dial"><b>97.4</b><span>FM</span></div>
+    <div class="radio-txt">
+      <div class="station">Kerbside FM <i id="onair">ON AIR</i></div>
+      <div class="np"><span id="eq"><i></i><i></i><i></i><i></i></span><span id="np">Warming up…</span></div>
+    </div>
+  </div>
+  <div id="status">
+    <div id="roundLbl">Round 1</div>
+    <div id="phaseLbl">KEEP DRIVING</div>
+    <div id="countLbl">8 cars · 7 spaces</div>
+  </div>
+  <canvas id="minimap" width="220" height="220"></canvas>
+  <div id="rivals"></div>
+  <div id="sub" class="hidden"><b>DJ Double Yellow</b><span id="subTxt"></span></div>
+  <div id="banner" class="hidden"></div>
+  <div id="arrow" class="hidden"><svg viewBox="0 0 40 40"><path d="M20 3 L36 33 L20 25 L4 33 Z"/></svg><span>P</span></div>
+  <div id="warn" class="hidden">KEEP MOVING!</div>
+  <div id="stick" class="hidden"><div id="knob"></div></div>
+  <div id="btns">
+    <button id="bHorn" aria-label="Horn">HONK</button>
+    <button id="bRev" aria-label="Reverse">REV</button>
+  </div>
+  <button id="bPause" aria-label="Pause">II</button>
+  <div id="hint">Drag anywhere on the left to steer · Hold <b>REV</b> to reverse</div>
+</div>
+
+<!-- Loading / tap-to-start -->
+<div id="loader" class="screen">
+  <div class="logo"><span class="l1">KERB YOUR</span><span class="l2">ENTHUSIASM</span><span class="tag">Musical parking spaces · St Albans AL3</span></div>
+  <div class="bar"><i id="loadBar"></i></div>
+  <div id="loadTxt">Tuning in to Kerbside FM…</div>
+  <button id="bTune" class="big hidden">TAP TO TUNE IN</button>
+</div>
+
+<!-- Title menu -->
+<div id="menu" class="screen hidden">
+  <div class="logo"><span class="l1">KERB YOUR</span><span class="l2">ENTHUSIASM</span><span class="tag">Musical parking spaces · St Albans AL3</span></div>
+  <div class="picker">
+    <button id="pPrev" class="arrowbtn" aria-label="Previous car">‹</button>
+    <div class="pick"><div id="pName">The School-Run Tank</div><div id="pDesc">Massive. Slow to turn. Wins arguments.</div><div class="stats" id="pStats"></div></div>
+    <button id="pNext" class="arrowbtn" aria-label="Next car">›</button>
+  </div>
+  <button id="bPlay" class="big">PLAY</button>
+  <div class="row">
+    <button id="bHow" class="small">How to play</button>
+    <button id="bCredits" class="small">Credits</button>
+    <button id="bMute" class="small">Sound: on</button>
+  </div>
+  <div class="best" id="best"></div>
+</div>
+
+<div id="how" class="screen panel hidden">
+  <h2>How to play</h2>
+  <ol>
+    <li><b>Music on:</b> keep driving round the block. Parking spaces are coned off. Stop for too long and the traffic warden clamps you.</li>
+    <li><b>Music stops:</b> the cones vanish. Race to a glowing <span class="pchip">P</span> and roll into it slowly to park.</li>
+    <li>There's always <b>one space fewer than cars</b>. Whoever's left driving gets sent to the Park &amp; Ride.</li>
+    <li>Last car parked wins the street.</li>
+  </ol>
+  <p class="ctl"><b>Phone:</b> drag anywhere on the left half to steer the way you want to go. Hold <b>REV</b> to reverse, tap <b>HONK</b> to be rude.<br><b>Keyboard:</b> arrows / WASD, space = horn, shift = reverse.</p>
+  <p class="ctl">Wheelie bins are knock-over-able. Vans double-park. Nobody indicates.</p>
+  <button class="big back">GOT IT</button>
+</div>
+
+<div id="credits" class="screen panel hidden">
+  <h2>Credits</h2>
+  <div id="creditsBody">Loading…</div>
+  <button class="big back">BACK</button>
+</div>
+
+<div id="pause" class="screen panel hidden">
+  <h2>Paused</h2>
+  <button id="bResume" class="big">RESUME</button>
+  <button id="bQuit" class="small">Quit to menu</button>
+</div>
+
+<div id="result" class="screen panel hidden">
+  <div id="resIcon"></div>
+  <h2 id="resTitle">You're out!</h2>
+  <p id="resText"></p>
+  <div id="resStats"></div>
+  <button id="bAgain" class="big">PLAY AGAIN</button>
+  <div class="row">
+    <button id="bWatch" class="small">Watch the rest</button>
+    <button id="bMenu" class="small">Menu</button>
+  </div>
+</div>
+
+<div id="fatal" class="screen panel hidden"><h2>Oh no</h2><p id="fatalTxt"></p></div>
+
+<script>
+  if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) {
+    document.getElementById('fatal').classList.remove('hidden');
+    document.getElementById('fatalTxt').textContent = 'This browser is too old for the game. Please update iOS / your browser (needs Safari 16.4+ or a recent Chrome) and try again.';
+  }
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

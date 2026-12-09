@@ -1,0 +1,1268 @@
+{
+  "generated": "2026-12-09",
+  "conventions": {
+    "units": "Kenney Car Kit units for everything (props were rescaled to match). A sedan is 1.5 wide x 1.3 tall x 2.55 long; roughly 1 unit ~ 1.2 m across / ~1.75 m along the (cartoon-short) car length.",
+    "up": "+Y",
+    "forward": "+Z for all vehicles (nose/headlights at +Z, rear at -Z). Vehicle left side = +X.",
+    "origin": "Ground level (min Y = 0), centred in X/Z (lamp_modern: pole base).",
+    "wheels": "Vehicle wheels are separate root-level nodes named wheel-front-left / wheel-front-right / wheel-back-left / wheel-back-right. Their origin is the axle centre, so spin with node.rotation.x += distance / 0.3 (wheel radius 0.3 units; +rotation.x rolls forward toward +Z). Steer front wheels with rotation.y (set rotation.order = \"YXZ\").",
+    "materials": "All colour comes from ONE embedded 512x512 texture atlas (Kenney colormap.png, gradient swatches) - no vertex colours. Material \"colormap\" = everything else; material \"paint\" = body paint (same texture).",
+    "recolour": "Atlas is 8 columns x 4 rows of swatch cells. To repaint a model, offset the paint texture by whole cells: offset = ((target.col - paint.col)/8, (target.row - paint.row)/4). three.js: obj.traverse(o => { if (o.isMesh && o.material.name === \"paint\") { const m = o.material.clone(); m.map = m.map.clone(); m.map.offset.set(dx, dy); m.map.needsUpdate = true; o.material = m; } }); Cloned textures share the same image/GPU upload. Cache one material per colour and reuse it.",
+    "compression": "Plain GLB, no Draco/meshopt. Uses KHR_mesh_quantization (int8 normals, uint16 UVs; positions are float) which three.js GLTFLoader supports natively.",
+    "paletteCells": {
+      "black": [
+        2,
+        2
+      ],
+      "charcoal": [
+        4,
+        2
+      ],
+      "grey": [
+        3,
+        2
+      ],
+      "silver": [
+        5,
+        2
+      ],
+      "white": [
+        6,
+        2
+      ],
+      "red": [
+        6,
+        1
+      ],
+      "crimson": [
+        2,
+        3
+      ],
+      "orange": [
+        5,
+        1
+      ],
+      "yellow": [
+        4,
+        1
+      ],
+      "bright_yellow": [
+        1,
+        3
+      ],
+      "gold": [
+        6,
+        3
+      ],
+      "green": [
+        3,
+        1
+      ],
+      "teal": [
+        4,
+        3
+      ],
+      "blue": [
+        7,
+        1
+      ],
+      "royal_blue": [
+        3,
+        3
+      ],
+      "sky_blue": [
+        0,
+        0
+      ],
+      "purple": [
+        1,
+        0
+      ],
+      "lavender": [
+        5,
+        3
+      ],
+      "magenta": [
+        2,
+        0
+      ],
+      "pink": [
+        7,
+        3
+      ],
+      "salmon": [
+        7,
+        2
+      ],
+      "brown": [
+        0,
+        1
+      ],
+      "tan": [
+        1,
+        1
+      ],
+      "cream": [
+        2,
+        1
+      ],
+      "beige": [
+        0,
+        2
+      ]
+    }
+  },
+  "models": [
+    {
+      "role": "suv",
+      "file": "suv.glb",
+      "category": "vehicle",
+      "bytes": 60720,
+      "triangles": 2474,
+      "size": [
+        1.5,
+        1.3,
+        2.7
+      ],
+      "min": [
+        -0.75,
+        0,
+        -1.35
+      ],
+      "max": [
+        0.75,
+        1.3,
+        1.35
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-back-left",
+          "wheel-back-right",
+          "wheel-front-left",
+          "wheel-front-right"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "body",
+        "wheel-back (child of body)"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap",
+        "paint"
+      ],
+      "recolour": {
+        "material": "paint",
+        "paintCell": [
+          3,
+          1
+        ],
+        "defaultColour": "green"
+      },
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "suv.glb"
+      },
+      "notes": "Boxy 4x4 (Defender-like). Spare wheel node \"wheel-back\" is a child of body on the tailgate: do NOT spin it."
+    },
+    {
+      "role": "suv_luxury",
+      "file": "suv_luxury.glb",
+      "category": "vehicle",
+      "bytes": 53872,
+      "triangles": 2086,
+      "size": [
+        1.5,
+        1.3,
+        2.85
+      ],
+      "min": [
+        -0.75,
+        0,
+        -1.4
+      ],
+      "max": [
+        0.75,
+        1.3,
+        1.45
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-back-right",
+          "wheel-front-right",
+          "wheel-front-left",
+          "wheel-back-left"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "body"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap",
+        "paint"
+      ],
+      "recolour": {
+        "material": "paint",
+        "paintCell": [
+          4,
+          1
+        ],
+        "defaultColour": "yellow"
+      },
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "suv-luxury.glb"
+      },
+      "notes": "The \"Chelsea tractor\" (Range-Rover-ish). Recolour black/white/silver/charcoal via paint."
+    },
+    {
+      "role": "hatch",
+      "file": "hatch.glb",
+      "category": "vehicle",
+      "bytes": 54636,
+      "triangles": 2088,
+      "size": [
+        1.3,
+        1.1,
+        2.85
+      ],
+      "min": [
+        -0.65,
+        0,
+        -1.45
+      ],
+      "max": [
+        0.65,
+        1.1,
+        1.4
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-front-right",
+          "wheel-front-left",
+          "wheel-back-right",
+          "wheel-back-left"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "body"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap",
+        "paint"
+      ],
+      "recolour": {
+        "material": "paint",
+        "paintCell": [
+          3,
+          1
+        ],
+        "defaultColour": "green"
+      },
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "hatchback-sports.glb"
+      }
+    },
+    {
+      "role": "sedan",
+      "file": "sedan.glb",
+      "category": "vehicle",
+      "bytes": 52080,
+      "triangles": 2032,
+      "size": [
+        1.5,
+        1.3,
+        2.55
+      ],
+      "min": [
+        -0.75,
+        0,
+        -1.3
+      ],
+      "max": [
+        0.75,
+        1.3,
+        1.25
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-front-right",
+          "wheel-back-left",
+          "wheel-back-right",
+          "wheel-front-left"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "body"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap",
+        "paint"
+      ],
+      "recolour": {
+        "material": "paint",
+        "paintCell": [
+          6,
+          1
+        ],
+        "defaultColour": "red"
+      },
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "sedan.glb"
+      }
+    },
+    {
+      "role": "sports",
+      "file": "sports.glb",
+      "category": "vehicle",
+      "bytes": 55776,
+      "triangles": 2088,
+      "size": [
+        1.3,
+        1.1,
+        2.55
+      ],
+      "min": [
+        -0.65,
+        0,
+        -1.3
+      ],
+      "max": [
+        0.65,
+        1.1,
+        1.25
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-back-right",
+          "wheel-back-left",
+          "wheel-front-left",
+          "wheel-front-right"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "body",
+        "spoiler (child of body)"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap",
+        "paint"
+      ],
+      "recolour": {
+        "material": "paint",
+        "paintCell": [
+          6,
+          1
+        ],
+        "defaultColour": "red"
+      },
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "sedan-sports.glb"
+      },
+      "notes": "Sports coupe with spoiler."
+    },
+    {
+      "role": "van",
+      "file": "van.glb",
+      "category": "vehicle",
+      "bytes": 53648,
+      "triangles": 2082,
+      "size": [
+        1.5,
+        1.35,
+        2.75
+      ],
+      "min": [
+        -0.75,
+        0,
+        -1.4
+      ],
+      "max": [
+        0.75,
+        1.35,
+        1.35
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-front-right",
+          "wheel-front-left",
+          "wheel-back-right",
+          "wheel-back-left"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "body"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap",
+        "paint"
+      ],
+      "recolour": {
+        "material": "paint",
+        "paintCell": [
+          7,
+          1
+        ],
+        "defaultColour": "blue"
+      },
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "van.glb"
+      },
+      "notes": "Panel van / people carrier; also usable as the mini-bus stand-in."
+    },
+    {
+      "role": "delivery_van",
+      "file": "delivery_van.glb",
+      "category": "vehicle",
+      "bytes": 57888,
+      "triangles": 2476,
+      "size": [
+        1.5,
+        1.65,
+        3.25
+      ],
+      "min": [
+        -0.75,
+        0,
+        -1.65
+      ],
+      "max": [
+        0.75,
+        1.65,
+        1.6
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-front-right",
+          "wheel-front-left",
+          "wheel-back-right",
+          "wheel-back-left"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "door",
+        "body"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap",
+        "paint"
+      ],
+      "recolour": {
+        "material": "paint",
+        "paintCell": [
+          3,
+          1
+        ],
+        "defaultColour": "green"
+      },
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "delivery.glb"
+      },
+      "notes": "Box van (white cab, coloured box = paint)."
+    },
+    {
+      "role": "pickup",
+      "file": "pickup.glb",
+      "category": "vehicle",
+      "bytes": 53580,
+      "triangles": 2082,
+      "size": [
+        1.5,
+        1.3,
+        2.95
+      ],
+      "min": [
+        -0.75,
+        0,
+        -1.5
+      ],
+      "max": [
+        0.75,
+        1.3,
+        1.45
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-front-right",
+          "wheel-front-left",
+          "wheel-back-right",
+          "wheel-back-left"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "body"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap",
+        "paint"
+      ],
+      "recolour": {
+        "material": "paint",
+        "paintCell": [
+          3,
+          1
+        ],
+        "defaultColour": "green"
+      },
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "truck.glb"
+      }
+    },
+    {
+      "role": "taxi",
+      "file": "taxi.glb",
+      "category": "vehicle",
+      "bytes": 50292,
+      "triangles": 2072,
+      "size": [
+        1.5,
+        1.5,
+        2.75
+      ],
+      "min": [
+        -0.75,
+        0,
+        -1.4
+      ],
+      "max": [
+        0.75,
+        1.5,
+        1.35
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-front-right",
+          "wheel-front-left",
+          "wheel-back-left",
+          "wheel-back-right"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "body"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap",
+        "paint"
+      ],
+      "recolour": {
+        "material": "paint",
+        "paintCell": [
+          4,
+          1
+        ],
+        "defaultColour": "yellow"
+      },
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "taxi.glb"
+      },
+      "notes": "Yellow cab; recolour paint to \"black\" for a London black cab."
+    },
+    {
+      "role": "police",
+      "file": "police.glb",
+      "category": "vehicle",
+      "bytes": 57744,
+      "triangles": 2304,
+      "size": [
+        1.5,
+        1.3,
+        3.1
+      ],
+      "min": [
+        -0.75,
+        0,
+        -1.55
+      ],
+      "max": [
+        0.75,
+        1.3,
+        1.55
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-back-left",
+          "wheel-front-left",
+          "wheel-back-right",
+          "wheel-front-right"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "body",
+        "grill (child of body)"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap"
+      ],
+      "recolour": null,
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "police.glb"
+      },
+      "notes": "Black/white livery with light bar; no paint split."
+    },
+    {
+      "role": "bin_lorry",
+      "file": "bin_lorry.glb",
+      "category": "vehicle",
+      "bytes": 80380,
+      "triangles": 3124,
+      "size": [
+        1.6,
+        1.6,
+        3.45
+      ],
+      "min": [
+        -0.8,
+        0,
+        -1.7
+      ],
+      "max": [
+        0.8,
+        1.6,
+        1.75
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-front-left",
+          "wheel-front-right",
+          "wheel-back-right",
+          "wheel-back-left"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "arm",
+        "body",
+        "trash (child of body)"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap",
+        "paint"
+      ],
+      "recolour": {
+        "material": "paint",
+        "paintCell": [
+          3,
+          1
+        ],
+        "defaultColour": "green"
+      },
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "garbage-truck.glb"
+      },
+      "notes": "Extra nodes: \"arm\" (front lifting arm, root level) and \"trash\" (load, child of body) can be animated."
+    },
+    {
+      "role": "ambulance",
+      "file": "ambulance.glb",
+      "category": "vehicle",
+      "bytes": 67340,
+      "triangles": 2804,
+      "size": [
+        1.5,
+        1.8,
+        3.25
+      ],
+      "min": [
+        -0.75,
+        0,
+        -1.65
+      ],
+      "max": [
+        0.75,
+        1.8,
+        1.6
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-front-right",
+          "wheel-front-left",
+          "wheel-back-right",
+          "wheel-back-left"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "body",
+        "door-right",
+        "door-left"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap"
+      ],
+      "recolour": null,
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "ambulance.glb"
+      }
+    },
+    {
+      "role": "fire_engine",
+      "file": "fire_engine.glb",
+      "category": "vehicle",
+      "bytes": 67676,
+      "triangles": 2767,
+      "size": [
+        1.5,
+        1.7,
+        3.4
+      ],
+      "min": [
+        -0.75,
+        0,
+        -1.7
+      ],
+      "max": [
+        0.75,
+        1.7,
+        1.7
+      ],
+      "forward": "+Z",
+      "wheels": {
+        "separateNodes": true,
+        "nodes": [
+          "wheel-front-right",
+          "wheel-front-left",
+          "wheel-back-right",
+          "wheel-back-left"
+        ],
+        "spinAxis": "local X",
+        "radius": 0.3
+      },
+      "otherNodes": [
+        "body",
+        "grill (child of body)"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap"
+      ],
+      "recolour": null,
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "firetruck.glb"
+      }
+    },
+    {
+      "role": "cone",
+      "file": "cone.glb",
+      "category": "prop",
+      "bytes": 18352,
+      "triangles": 172,
+      "size": [
+        0.476,
+        0.595,
+        0.476
+      ],
+      "min": [
+        -0.238,
+        0,
+        -0.238
+      ],
+      "max": [
+        0.238,
+        0.595,
+        0.238
+      ],
+      "forward": "none (symmetric)",
+      "wheels": {
+        "separateNodes": false
+      },
+      "otherNodes": [
+        "cone"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap"
+      ],
+      "recolour": null,
+      "scaleAppliedToOriginal": 1,
+      "source": {
+        "pack": "Kenney Car Kit 3.1",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "cone.glb"
+      }
+    },
+    {
+      "role": "wheelie_bin",
+      "file": "wheelie_bin.glb",
+      "category": "prop",
+      "bytes": 21052,
+      "triangles": 180,
+      "size": [
+        0.57,
+        0.86,
+        0.735
+      ],
+      "min": [
+        -0.285,
+        0,
+        -0.368
+      ],
+      "max": [
+        0.285,
+        0.86,
+        0.368
+      ],
+      "forward": "+Z (front/lid-opening side; wheels + handle at -Z)",
+      "wheels": {
+        "separateNodes": false
+      },
+      "otherNodes": [
+        "wheelie_bin"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "paint",
+        "colormap"
+      ],
+      "recolour": {
+        "material": "paint",
+        "paintCell": [
+          4,
+          2
+        ],
+        "defaultColour": "charcoal"
+      },
+      "scaleAppliedToOriginal": 1,
+      "source": {
+        "pack": "custom (built for this game from primitives, textured with the Kenney Car Kit colormap)",
+        "author": "this project",
+        "licence": "CC0-1.0",
+        "originalFile": null
+      },
+      "notes": "Body + lid use material \"paint\" (default charcoal): recolour green/blue/brown/black for council bins."
+    },
+    {
+      "role": "bollard",
+      "file": "bollard.glb",
+      "category": "prop",
+      "bytes": 18120,
+      "triangles": 152,
+      "size": [
+        0.24,
+        0.7,
+        0.24
+      ],
+      "min": [
+        -0.12,
+        0,
+        -0.12
+      ],
+      "max": [
+        0.12,
+        0.7,
+        0.12
+      ],
+      "forward": "none (radially symmetric)",
+      "wheels": {
+        "separateNodes": false
+      },
+      "otherNodes": [
+        "bollard"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap"
+      ],
+      "recolour": null,
+      "scaleAppliedToOriginal": 1,
+      "source": {
+        "pack": "custom (built for this game from primitives, textured with the Kenney Car Kit colormap)",
+        "author": "this project",
+        "licence": "CC0-1.0",
+        "originalFile": null
+      }
+    },
+    {
+      "role": "lamp",
+      "file": "lamp.glb",
+      "category": "prop",
+      "bytes": 17040,
+      "triangles": 158,
+      "size": [
+        0.433,
+        3.112,
+        0.449
+      ],
+      "min": [
+        -0.216,
+        0,
+        -0.224
+      ],
+      "max": [
+        0.216,
+        3.112,
+        0.224
+      ],
+      "forward": "none (symmetric)",
+      "wheels": {
+        "separateNodes": false
+      },
+      "otherNodes": [
+        "lamp"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap"
+      ],
+      "recolour": null,
+      "scaleAppliedToOriginal": 2,
+      "source": {
+        "pack": "Kenney Fantasy Town Kit",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "lantern.glb"
+      },
+      "notes": "Victorian-style street lantern."
+    },
+    {
+      "role": "lamp_modern",
+      "file": "lamp_modern.glb",
+      "category": "prop",
+      "bytes": 15824,
+      "triangles": 92,
+      "size": [
+        0.24,
+        3.24,
+        1.08
+      ],
+      "min": [
+        -0.12,
+        0,
+        -0.96
+      ],
+      "max": [
+        0.12,
+        3.24,
+        0.12
+      ],
+      "forward": "arm overhangs toward -Z; origin = base of the pole (place on kerb, rotate arm over road)",
+      "wheels": {
+        "separateNodes": false
+      },
+      "otherNodes": [
+        "lamp_modern"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap"
+      ],
+      "recolour": null,
+      "scaleAppliedToOriginal": 4.8,
+      "source": {
+        "pack": "Kenney City Kit (Roads)",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "light-curved.glb"
+      }
+    },
+    {
+      "role": "tree",
+      "file": "tree.glb",
+      "category": "prop",
+      "bytes": 14356,
+      "triangles": 42,
+      "size": [
+        1.052,
+        3.835,
+        1.215
+      ],
+      "min": [
+        -0.526,
+        0,
+        -0.607
+      ],
+      "max": [
+        0.526,
+        3.835,
+        0.607
+      ],
+      "forward": "none (symmetric)",
+      "wheels": {
+        "separateNodes": false
+      },
+      "otherNodes": [
+        "tree"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap"
+      ],
+      "recolour": null,
+      "scaleAppliedToOriginal": 5,
+      "source": {
+        "pack": "Kenney City Kit (Suburban)",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "tree-large.glb"
+      }
+    },
+    {
+      "role": "hedge",
+      "file": "hedge.glb",
+      "category": "prop",
+      "bytes": 15116,
+      "triangles": 90,
+      "size": [
+        0.72,
+        1.08,
+        1.8
+      ],
+      "min": [
+        -0.36,
+        0,
+        -0.9
+      ],
+      "max": [
+        0.36,
+        1.08,
+        0.9
+      ],
+      "forward": "runs along Z (1.8 long); kerb base included; tile every 1.8 units",
+      "wheels": {
+        "separateNodes": false
+      },
+      "otherNodes": [
+        "hedge"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap"
+      ],
+      "recolour": null,
+      "scaleAppliedToOriginal": 1.8,
+      "source": {
+        "pack": "Kenney Fantasy Town Kit",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "hedge-large.glb"
+      },
+      "notes": "Original was off-centre; recentred."
+    },
+    {
+      "role": "fence",
+      "file": "fence.glb",
+      "category": "prop",
+      "bytes": 16312,
+      "triangles": 88,
+      "size": [
+        1.9,
+        1.08,
+        0.3
+      ],
+      "min": [
+        -0.95,
+        0,
+        -0.15
+      ],
+      "max": [
+        0.95,
+        1.08,
+        0.15
+      ],
+      "forward": "panel runs along X (1.9 long), faces +/-Z; tile every 1.9 units",
+      "wheels": {
+        "separateNodes": false
+      },
+      "otherNodes": [
+        "fence"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap"
+      ],
+      "recolour": null,
+      "scaleAppliedToOriginal": 4,
+      "source": {
+        "pack": "Kenney City Kit (Suburban)",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "fence.glb"
+      }
+    },
+    {
+      "role": "planter",
+      "file": "planter.glb",
+      "category": "prop",
+      "bytes": 17816,
+      "triangles": 204,
+      "size": [
+        1.2,
+        0.531,
+        0.9
+      ],
+      "min": [
+        -0.6,
+        0,
+        -0.45
+      ],
+      "max": [
+        0.6,
+        0.531,
+        0.45
+      ],
+      "forward": "long side along X",
+      "wheels": {
+        "separateNodes": false
+      },
+      "otherNodes": [
+        "planter"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap"
+      ],
+      "recolour": null,
+      "scaleAppliedToOriginal": 3,
+      "source": {
+        "pack": "Kenney City Kit (Suburban)",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "planter.glb"
+      }
+    },
+    {
+      "role": "dumpster",
+      "file": "dumpster.glb",
+      "category": "prop",
+      "bytes": 20760,
+      "triangles": 234,
+      "size": [
+        1.375,
+        1.047,
+        1.85
+      ],
+      "min": [
+        -0.688,
+        0,
+        -0.925
+      ],
+      "max": [
+        0.688,
+        1.047,
+        0.925
+      ],
+      "forward": "long side along Z",
+      "wheels": {
+        "separateNodes": false
+      },
+      "otherNodes": [
+        "dumpster",
+        "lid-left",
+        "lid-right"
+      ],
+      "colours": "texture atlas (embedded colormap.png)",
+      "materials": [
+        "colormap"
+      ],
+      "recolour": null,
+      "scaleAppliedToOriginal": 5,
+      "source": {
+        "pack": "Kenney City Kit (Roads)",
+        "author": "Kenney (kenney.nl)",
+        "licence": "CC0-1.0",
+        "originalFile": "dumpster.glb"
+      },
+      "notes": "Commercial bin / skip stand-in. Lid nodes were flattened (transforms baked), so they are not hinged for animation."
+    }
+  ],
+  "totalBytes": 940380,
+  "missingRoles": [
+    "estate",
+    "city_car (small)",
+    "camper / mini-bus (use van)"
+  ]
+}

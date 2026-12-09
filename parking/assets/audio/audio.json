@@ -1,0 +1,169 @@
+{
+ "music": {
+  "round": [
+   {
+    "file": "music/monkeys-spinning-monkeys.mp3",
+    "title": "Monkeys Spinning Monkeys",
+    "artist": "Kevin MacLeod",
+    "dur": 125.0,
+    "startMax": 82
+   },
+   {
+    "file": "music/le-grand-chase.mp3",
+    "title": "Le Grand Chase",
+    "artist": "Kevin MacLeod",
+    "dur": 98.2,
+    "startMax": 56
+   },
+   {
+    "file": "music/pixel-peeker-polka-faster.mp3",
+    "title": "Pixel Peeker Polka - faster",
+    "artist": "Kevin MacLeod",
+    "dur": 118.0,
+    "startMax": 74
+   },
+   {
+    "file": "music/surf-shimmy.mp3",
+    "title": "Surf Shimmy",
+    "artist": "Kevin MacLeod",
+    "dur": 118.7,
+    "startMax": 76
+   },
+   {
+    "file": "music/upbeat-forever.mp3",
+    "title": "Upbeat Forever",
+    "artist": "Kevin MacLeod",
+    "dur": 118.0,
+    "startMax": 74
+   },
+   {
+    "file": "music/happy-happy-game-show.mp3",
+    "title": "Happy Happy Game Show",
+    "artist": "Kevin MacLeod",
+    "dur": 118.0,
+    "startMax": 74
+   },
+   {
+    "file": "music/hyperfun.mp3",
+    "title": "Hyperfun",
+    "artist": "Kevin MacLeod",
+    "dur": 118.0,
+    "startMax": 74
+   },
+   {
+    "file": "music/scheming-weasel-faster.mp3",
+    "title": "Scheming Weasel (faster version)",
+    "artist": "Kevin MacLeod",
+    "dur": 86.2,
+    "startMax": 44
+   }
+  ],
+  "menu": {
+   "file": "music/local-forecast-elevator.mp3",
+   "title": "Local Forecast - Elevator",
+   "artist": "Kevin MacLeod",
+   "dur": 188.4
+  },
+  "win": {
+   "file": "music/fanfare-for-space-win.mp3",
+   "title": "Fanfare for Space (final climax)",
+   "artist": "Kevin MacLeod",
+   "dur": 19.5
+  },
+  "lose": {
+   "file": "music/sad-trombone.mp3",
+   "title": "Sad Trombone",
+   "artist": "kirbydx",
+   "dur": 4.9
+  }
+ },
+ "sfx": {
+  "record_scratch": [
+   "sfx/record_scratch_1.mp3",
+   "sfx/record_scratch_2.mp3"
+  ],
+  "horn": [
+   "sfx/horn_1.mp3",
+   "sfx/horn_2.mp3",
+   "sfx/horn_3.mp3",
+   "sfx/horn_4.mp3"
+  ],
+  "tyre_screech": [
+   "sfx/tyre_screech_1.mp3",
+   "sfx/tyre_screech_2.mp3"
+  ],
+  "crash": [
+   "sfx/crash_1.mp3",
+   "sfx/crash_2.mp3",
+   "sfx/crash_3.mp3"
+  ],
+  "park_ding": [
+   "sfx/park_ding_1.mp3",
+   "sfx/park_ding_2.mp3"
+  ],
+  "eliminated": [
+   "sfx/eliminated_1.mp3",
+   "sfx/eliminated_2.mp3"
+  ],
+  "click": [
+   "sfx/click_1.mp3",
+   "sfx/click_2.mp3"
+  ],
+  "countdown_beep": [
+   "sfx/countdown_beep.mp3"
+  ],
+  "go_beep": [
+   "sfx/go_beep.mp3"
+  ],
+  "radio_pips": [
+   "sfx/radio_pips.mp3"
+  ],
+  "crowd_cheer": [
+   "sfx/crowd_cheer.mp3"
+  ],
+  "whoosh": [
+   "sfx/whoosh_1.mp3",
+   "sfx/whoosh_2.mp3"
+  ],
+  "boost": [
+   "sfx/boost.mp3"
+  ],
+  "bin_crash": [
+   "sfx/bin_crash.mp3"
+  ],
+  "warden_whistle": [
+   "sfx/warden_whistle.mp3"
+  ],
+  "engine_loop": [
+   "sfx/engine_loop.wav"
+  ]
+ },
+ "loops": {
+  "engine_loop": {
+   "wav": "sfx/engine_loop.wav",
+   "mp3": "sfx/engine_loop.mp3",
+   "samples": 84762,
+   "sampleRate": 44100,
+   "dur": 1.9220408163265306,
+   "note": "Use the WAV for seamless looping (exact sample length, crossfaded seam). The MP3 copy has encoder padding at both ends and will click/gap if looped. Vary pitch via playbackRate (~0.8 idle .. 1.6 fast)."
+  }
+ },
+ "credits": [
+  "\"Monkeys Spinning Monkeys\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
+  "\"Le Grand Chase\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
+  "\"Pixel Peeker Polka - faster\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
+  "\"Surf Shimmy\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
+  "\"Upbeat Forever\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
+  "\"Happy Happy Game Show\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
+  "\"Hyperfun\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
+  "\"Scheming Weasel (faster version)\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
+  "\"Local Forecast - Elevator\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
+  "\"Fanfare for Space\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
+  "Sound effects: freesound.org contributors (CC0) - see CREDITS.md"
+ ],
+ "notes": {
+  "music": "Loudness-normalised to -18 LUFS integrated, true peak <= -1.5 dBTP, MP3 128k stereo 44.1k. Round tracks start on the music (no intro silence); startMax leaves >= 40 s before the end/fade.",
+  "sfx": "MP3 112k mono 44.1k; max momentary loudness (as played) ~ -10..-14 LUFS for main one-shots, -16..-18 whooshes, UI clicks quieter; sample peak <= -1.2 dBFS. MP3 decoders may add ~25 ms of encoder delay at the start of each file.",
+  "lose": "music.lose is a short sad-trombone stinger (CC0); sfx.eliminated are shorter comedic fails."
+ }
+}

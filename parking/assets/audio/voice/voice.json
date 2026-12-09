@@ -1,0 +1,488 @@
+{
+ "voice": "bm_george",
+ "speed": 1.12,
+ "secondaryVoice": "bf_emma",
+ "secondarySpeaker": "Traffic Tracy",
+ "model": "Kokoro-82M (Apache-2.0, hexgrad)",
+ "format": "mp3 mono 44100 Hz 80kbps CBR, -16.0 LUFS, -1.5 dBTP",
+ "notes": "countdown = one combined \"Three... two... one... DRIVE!\" clip; count_3/count_2/count_1/count_go are single words for timer-synced playback. Entries with \"speaker\" use the secondary voice.",
+ "lines": {
+  "ident": [
+   {
+    "file": "ident_1.mp3",
+    "text": "You're listening to Kerbside FM, 97.4! The only station in St Albans with nowhere to park! I'm DJ Double Yellow, and I'm stopping for NO ONE!",
+    "dur": 10.03
+   },
+   {
+    "file": "ident_2.mp3",
+    "text": "Kerbside FM, 97.4! Broadcasting live from a loading bay on Catherine Street... until the warden turns up.",
+    "dur": 7.76
+   },
+   {
+    "file": "ident_3.mp3",
+    "text": "This is DJ Double Yellow on Kerbside FM! 97.4 on your dial... and zero point zero spaces on your street!",
+    "dur": 8.23
+   },
+   {
+    "file": "ident_4.mp3",
+    "text": "Kerbside FM! Music to circle the block to. Again... and again... and again!",
+    "dur": 4.99
+   }
+  ],
+  "intro": [
+   {
+    "file": "intro_1.mp3",
+    "text": "Right then, St Albans, here's how it works! While the music's playing, you keep driving. No stopping, no sneaky parking, no pulling over for a natter! The second the music stops... grab a space! Any space! But there's always one space fewer than cars. No space? You're out! Last car standing wins. Simple!",
+    "dur": 17.14
+   },
+   {
+    "file": "intro_2.mp3",
+    "text": "Welcome to Kerb Your Enthusiasm! It's musical chairs... with parking spaces! Keep circling while the tunes are on, and don't you dare park early. When the music cuts out, nab a space, quick as you can! There's one space fewer every round, and whoever's left without one... is out! Good luck!",
+    "dur": 16.33
+   }
+  ],
+  "round_start": [
+   {
+    "file": "round_start_1.mp3",
+    "text": "Fewer spaces, bigger egos! Here we go!",
+    "dur": 2.85
+   },
+   {
+    "file": "round_start_2.mp3",
+    "text": "New round, St Albans! Engines on, manners off!",
+    "dur": 3.4
+   },
+   {
+    "file": "round_start_3.mp3",
+    "text": "Another space has vanished! Probably a skip. Off you go!",
+    "dur": 3.55
+   },
+   {
+    "file": "round_start_4.mp3",
+    "text": "Round and round the Cathedral we go! Keep it moving!",
+    "dur": 3.06
+   },
+   {
+    "file": "round_start_5.mp3",
+    "text": "Tunes on, foot down... well, twenty miles an hour, obviously. Let's go!",
+    "dur": 4.28
+   },
+   {
+    "file": "round_start_6.mp3",
+    "text": "Somebody's just bought a second SUV. That's another space gone! Drive!",
+    "dur": 4.55
+   },
+   {
+    "file": "round_start_7.mp3",
+    "text": "Here we go again! Keep circling, and look like you know where you're going!",
+    "dur": 3.79
+   }
+  ],
+  "final_round": [
+   {
+    "file": "final_round_1.mp3",
+    "text": "This is it! Two cars. One space. One dream. It's the final round!",
+    "dur": 4.1
+   },
+   {
+    "file": "final_round_2.mp3",
+    "text": "Final round! Two cars, one space, and absolutely no sharing. May the best parker win!",
+    "dur": 5.54
+   },
+   {
+    "file": "final_round_3.mp3",
+    "text": "It's the final! Two cars, one space... and a whole street of curtains twitching!",
+    "dur": 4.57
+   }
+  ],
+  "music_stop": [
+   {
+    "file": "music_stop_1.mp3",
+    "text": "Everybody, PARK IT!",
+    "dur": 1.44
+   },
+   {
+    "file": "music_stop_2.mp3",
+    "text": "Music's off! Find a space!",
+    "dur": 1.72
+   },
+   {
+    "file": "music_stop_3.mp3",
+    "text": "STOP! Grab a space!",
+    "dur": 1.41
+   },
+   {
+    "file": "music_stop_4.mp3",
+    "text": "Go, go, go! Park!",
+    "dur": 1.46
+   },
+   {
+    "file": "music_stop_5.mp3",
+    "text": "Spaces! NOW!",
+    "dur": 1.25
+   },
+   {
+    "file": "music_stop_6.mp3",
+    "text": "Quick! Bag yourself a space!",
+    "dur": 1.7
+   },
+   {
+    "file": "music_stop_7.mp3",
+    "text": "Silence! Park up!",
+    "dur": 1.28
+   },
+   {
+    "file": "music_stop_8.mp3",
+    "text": "Scramble!",
+    "dur": 0.84
+   },
+   {
+    "file": "music_stop_9.mp3",
+    "text": "Stop and park it!",
+    "dur": 1.31
+   },
+   {
+    "file": "music_stop_10.mp3",
+    "text": "Find a gap! Any gap!",
+    "dur": 1.49
+   }
+  ],
+  "player_parked": [
+   {
+    "file": "player_parked_1.mp3",
+    "text": "Lovely parking! Textbook!",
+    "dur": 1.83
+   },
+   {
+    "file": "player_parked_2.mp3",
+    "text": "You're in! And only a fifteen-point turn!",
+    "dur": 2.46
+   },
+   {
+    "file": "player_parked_3.mp3",
+    "text": "Parked! Your nan would be proud.",
+    "dur": 1.85
+   },
+   {
+    "file": "player_parked_4.mp3",
+    "text": "Get in! Safe for another round!",
+    "dur": 1.93
+   },
+   {
+    "file": "player_parked_5.mp3",
+    "text": "Tucked in tighter than a sardine! Lovely!",
+    "dur": 2.8
+   },
+   {
+    "file": "player_parked_6.mp3",
+    "text": "Parked! Not even touching the kerb. Mostly.",
+    "dur": 2.59
+   }
+  ],
+  "player_out": [
+   {
+    "file": "player_out_1.mp3",
+    "text": "No space for you! Off to the Park and Ride with you!",
+    "dur": 3.0
+   },
+   {
+    "file": "player_out_2.mp3",
+    "text": "Ooh, unlucky! Looks like you're parking in Harpenden!",
+    "dur": 3.08
+   },
+   {
+    "file": "player_out_3.mp3",
+    "text": "You're out! Back to circling the ring road forever!",
+    "dur": 2.72
+   },
+   {
+    "file": "player_out_4.mp3",
+    "text": "No space? No chance! Enjoy the bus!",
+    "dur": 2.59
+   },
+   {
+    "file": "player_out_5.mp3",
+    "text": "Out you go! Try the multi-storey... oh, it's full too.",
+    "dur": 3.21
+   },
+   {
+    "file": "player_out_6.mp3",
+    "text": "That's you done! Leave the car and get the train to London like everyone else!",
+    "dur": 4.31
+   }
+  ],
+  "rival_out": [
+   {
+    "file": "rival_out_1.mp3",
+    "text": "One down! Off to the Park and Ride with them!",
+    "dur": 2.51
+   },
+   {
+    "file": "rival_out_2.mp3",
+    "text": "Ha! Someone's left circling Dalton Street for all eternity!",
+    "dur": 3.6
+   },
+   {
+    "file": "rival_out_3.mp3",
+    "text": "And they're out! Too busy checking their hair in the mirror.",
+    "dur": 2.85
+   },
+   {
+    "file": "rival_out_4.mp3",
+    "text": "Bye bye! That's one less four-by-four on the road!",
+    "dur": 2.66
+   },
+   {
+    "file": "rival_out_5.mp3",
+    "text": "They're out! Didn't even indicate. Shameful.",
+    "dur": 2.53
+   },
+   {
+    "file": "rival_out_6.mp3",
+    "text": "Gone! Last seen double-parked outside the posh supermarket.",
+    "dur": 3.4
+   },
+   {
+    "file": "rival_out_7.mp3",
+    "text": "Out! Probably blocked in by their own second car.",
+    "dur": 2.95
+   }
+  ],
+  "cheat": [
+   {
+    "file": "cheat_1.mp3",
+    "text": "Oi! The music's still on! No parking yet!",
+    "dur": 2.64
+   },
+   {
+    "file": "cheat_2.mp3",
+    "text": "Naughty! You can't park while the tunes are playing! Keep moving!",
+    "dur": 3.42
+   },
+   {
+    "file": "cheat_3.mp3",
+    "text": "Cheeky! Nobody stops till the music stops!",
+    "dur": 2.43
+   }
+  ],
+  "bump": [
+   {
+    "file": "bump_1.mp3",
+    "text": "Ooh, there goes the no-claims bonus!",
+    "dur": 2.38
+   },
+   {
+    "file": "bump_2.mp3",
+    "text": "Crunch! That'll buff out... probably.",
+    "dur": 2.38
+   },
+   {
+    "file": "bump_3.mp3",
+    "text": "Mind the wing mirror!",
+    "dur": 1.38
+   },
+   {
+    "file": "bump_4.mp3",
+    "text": "Oof! That's a strongly worded note on the windscreen.",
+    "dur": 2.95
+   },
+   {
+    "file": "bump_5.mp3",
+    "text": "Bonk! Insurance job!",
+    "dur": 1.57
+   },
+   {
+    "file": "bump_6.mp3",
+    "text": "Steady! It's a street, not a dodgem track!",
+    "dur": 2.51
+   },
+   {
+    "file": "bump_7.mp3",
+    "text": "Ouch! Someone fetch that bumper!",
+    "dur": 1.85
+   }
+  ],
+  "win": [
+   {
+    "file": "win_1.mp3",
+    "text": "WINNER! You are the King of the Kerb! The Monarch of the Mews! St Albans salutes you!",
+    "dur": 4.7
+   },
+   {
+    "file": "win_2.mp3",
+    "text": "You did it! Last car parked! That space is yours. Forever. Well... till Thursday.",
+    "dur": 4.86
+   },
+   {
+    "file": "win_3.mp3",
+    "text": "Champion! The parking gods have smiled on you! Take a bow... but don't get out, someone'll nick your space!",
+    "dur": 6.06
+   }
+  ],
+  "game_over": [
+   {
+    "file": "game_over_1.mp3",
+    "text": "Oh, hard luck! But don't let it kerb your enthusiasm! Have another go!",
+    "dur": 4.23
+   },
+   {
+    "file": "game_over_2.mp3",
+    "text": "Game over! Shake it off, warm up the engine, and have another spin round the block!",
+    "dur": 4.6
+   }
+  ],
+  "chatter": [
+   {
+    "file": "chatter_1.mp3",
+    "text": "Traffic news with Traffic Tracy! Catherine Street is gridlocked... as usual. Back to you, Double Yellow!",
+    "dur": 5.2,
+    "speaker": "Traffic Tracy",
+    "voice": "bf_emma"
+   },
+   {
+    "file": "chatter_2.mp3",
+    "text": "News just in! A residents' parking permit on Bernard Street has sold for more than a three-bed semi. Estate agents are thrilled.",
+    "dur": 7.78
+   },
+   {
+    "file": "chatter_3.mp3",
+    "text": "Bin day on Dalton Street! Expect delays, wheelie bins in every space, and one very confused fox.",
+    "dur": 5.67,
+    "speaker": "Traffic Tracy",
+    "voice": "bf_emma"
+   },
+   {
+    "file": "chatter_4.mp3",
+    "text": "This hour is brought to you by Kev's Kerb Cleaning! We can't find you a space, but we'll make the kerb look lovely while you look!",
+    "dur": 6.92
+   },
+   {
+    "file": "chatter_5.mp3",
+    "text": "Reports of an actual free parking space on Grange Street! Experts say it's probably a mirage. Do not approach!",
+    "dur": 6.9
+   },
+   {
+    "file": "chatter_6.mp3",
+    "text": "Delays on Church Street, where a four-by-four is attempting a twenty-seven point turn. We'll keep you posted.",
+    "dur": 5.67,
+    "speaker": "Traffic Tracy",
+    "voice": "bf_emma"
+   },
+   {
+    "file": "chatter_7.mp3",
+    "text": "Fun fact! The Romans built Verulamium with lovely straight roads. Shame they forgot the parking.",
+    "dur": 5.9
+   },
+   {
+    "file": "chatter_8.mp3",
+    "text": "Commuter corner! The 7:42 to London is absolutely packed... but at least the train found somewhere to park.",
+    "dur": 6.66
+   },
+   {
+    "file": "chatter_9.mp3",
+    "text": "Feeling stressed? Try my breathing technique. Breathe in... breathe out... and floor it when you see a gap!",
+    "dur": 5.75
+   },
+   {
+    "file": "chatter_10.mp3",
+    "text": "Kerbside FM is sponsored by Hoot and Toot Driving School! We'll have you parallel parking in under an hour... or a week... definitely a month.",
+    "dur": 8.36
+   },
+   {
+    "file": "chatter_11.mp3",
+    "text": "Breaking news! A traffic warden has been spotted smiling on Catherine Street. Experts are baffled.",
+    "dur": 5.28,
+    "speaker": "Traffic Tracy",
+    "voice": "bf_emma"
+   },
+   {
+    "file": "chatter_12.mp3",
+    "text": "The weather now! Sunny spells, light showers, and a ninety percent chance of someone blocking your drive.",
+    "dur": 5.93
+   }
+  ],
+  "hazard_bin": [
+   {
+    "file": "hazard_bin_1.mp3",
+    "text": "Uh oh! Somebody's left a wheelie bin in a space! Classic bin day!",
+    "dur": 3.94
+   },
+   {
+    "file": "hazard_bin_2.mp3",
+    "text": "Bin alert! A wheelie bin has nicked a parking spot! Cheeky bin!",
+    "dur": 4.0
+   }
+  ],
+  "hazard_van": [
+   {
+    "file": "hazard_van_1.mp3",
+    "text": "Delivery van double-parked! Hazards on, driver nowhere to be seen!",
+    "dur": 4.21
+   },
+   {
+    "file": "hazard_van_2.mp3",
+    "text": "Watch out! A delivery van's blocking the road. Just five minutes, they said...",
+    "dur": 4.39
+   }
+  ],
+  "hazard_warden": [
+   {
+    "file": "hazard_warden_1.mp3",
+    "text": "Traffic warden on the prowl! Don't hang about!",
+    "dur": 2.69
+   },
+   {
+    "file": "hazard_warden_2.mp3",
+    "text": "Look sharp! There's a warden about, notebook at the ready! Keep it moving!",
+    "dur": 3.87
+   }
+  ],
+  "countdown": [
+   {
+    "file": "countdown_1.mp3",
+    "text": "Three... two... one... DRIVE!",
+    "dur": 2.17
+   }
+  ],
+  "count_3": [
+   {
+    "file": "count_3_1.mp3",
+    "text": "Three!",
+    "dur": 0.84
+   }
+  ],
+  "count_2": [
+   {
+    "file": "count_2_1.mp3",
+    "text": "Two!",
+    "dur": 0.78
+   }
+  ],
+  "count_1": [
+   {
+    "file": "count_1_1.mp3",
+    "text": "One!",
+    "dur": 0.78
+   }
+  ],
+  "count_go": [
+   {
+    "file": "count_go_1.mp3",
+    "text": "DRIVE!",
+    "dur": 0.86
+   }
+  ],
+  "menu": [
+   {
+    "file": "menu_1.mp3",
+    "text": "Kerb Your Enthusiasm! Tap to play!",
+    "dur": 2.43
+   },
+   {
+    "file": "menu_2.mp3",
+    "text": "Kerbside FM presents... Kerb Your Enthusiasm! Tap to play!",
+    "dur": 4.44
+   }
+  ]
+ }
+}
