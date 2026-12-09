@@ -463,7 +463,7 @@ export class World {
       const Mt = TX.MATERIALS[h.m], tinted = Mt.render || Mt.dash || Mt.painted;
       const wallCol = tinted ? lin(PAINT[h.c]) : lin('#ffffff', .88 + rand() * .16);
       const shop = h.shop !== undefined;
-      const ua = h.dr ? 1 : 0, ub = 1 - ua;
+      const ua = h.dr && !shop ? 1 : 0, ub = 1 - ua; // mirror alternate houses so doors pair up (never a shop sign)
       const out = [-n[0], -n[1], 0], back = [n[0], n[1], 0];
       B.face([at(F0, .06), at(F1, .06), at(B1, .06), at(B0, .06)], [[.5, .5], [.5, .5], [.5, .5], [.5, .5]], UV.white, lin('#3b3631'), [0, 0, 1]);
       // front and back walls
@@ -471,8 +471,10 @@ export class World {
       B.face([at(B1, 0), at(B0, 0), at(B0, e), at(B1, e)], [[ua, 0], [ub, 0], [ub, 1], [ua, 1]], U(A.back(h.m)), wallCol, back);
       // exposed gable ends
       const plain = U(A.wall(h.m));
-      if (h.x & 1) { tiledWall(B0, F0, 0, e, plain, wallCol, [-t[0], -t[1], 0]); gable(B0, F0, M0, e, rh, plain, wallCol, [-t[0], -t[1], 0]); }
-      if (h.x & 2) { tiledWall(F1, B1, 0, e, plain, wallCol, [t[0], t[1], 0]); gable(F1, B1, M1, e, rh, plain, wallCol, [t[0], t[1], 0]); }
+      // end-of-terrace gables: the odd one rendered and painted
+      const gUV = !tinted && rand() < .3 ? U(A.wall(4)) : plain, gCol = gUV === plain ? wallCol : lin(pick(PAINT));
+      if (h.x & 1) { tiledWall(B0, F0, 0, e, gUV, gCol, [-t[0], -t[1], 0]); gable(B0, F0, M0, e, rh, gUV, gCol, [-t[0], -t[1], 0]); }
+      if (h.x & 2) { tiledWall(F1, B1, 0, e, gUV, gCol, [t[0], t[1], 0]); gable(F1, B1, M1, e, rh, gUV, gCol, [t[0], t[1], 0]); }
       // roof: slate (or concrete tiles), eaves overhang, verges at exposed ends
       const ov = .32, dr = ov * PITCH, x0 = h.x & 1 ? .18 : 0, x1 = h.x & 2 ? .18 : 0;
       const F0o = sub(sub(F0, mul(n0, ov)), mul(t, x0)), F1o = add(sub(F1, mul(n1, ov)), mul(t, x1));
@@ -531,7 +533,7 @@ export class World {
       // rear outrigger: two-storey with its own gabled roof, or a single-storey lean-to
       if (h.o) {
         const [Q0, Q1, Q2, Q3, typ] = h.o, tO = nrm(sub(Q1, Q0)), al = nrm(sub(Q3, Q0)), wo = len(sub(Q1, Q0));
-        const oc = lerp(Q0, Q2, .5), mc = wallCol;
+        const mc = wallCol;
         if (typ === 2) {
           const e2 = Math.min(e - .9, 4.6), r2 = e2 + wo / 2 * .8;
           tiledWall(Q1, Q2, 0, e2, plain, mc, [tO[0], tO[1], 0]); tiledWall(Q3, Q0, 0, e2, plain, mc, [-tO[0], -tO[1], 0]);
@@ -549,7 +551,6 @@ export class World {
           const s = .12, a = sub(Q0, mul(tO, s)), b = add(Q1, mul(tO, s)), c2 = add(add(Q2, mul(al, .2)), mul(tO, s)), d2 = sub(add(Q3, mul(al, .2)), mul(tO, s));
           B.face([at(a, hw + .05), at(b, hw + .05), at(c2, he - .1), at(d2, he - .1)], [[0, 1], [1, 1], [1, 0], [0, 0]], tiles ? UV.tiles : UV.slate, roofCol, [al[0], al[1], 3]);
         }
-        void oc;
       }
       // front garden: low brick wall with a gate gap, planting, a wheelie bin
       if (sb > .4) {
@@ -643,7 +644,16 @@ export class World {
         gable(r[1], r[2], m1, hgt, rh, wuv, col, [ln[0], ln[1], 0]); gable(r[3], r[0], m0, hgt, rh, wuv, col, [-ln[0], -ln[1], 0]);
       } else {
         const tris = THREE.ShapeUtils.triangulateShape(pts.map(([x, y]) => new THREE.Vector2(x, y)), []);
-        for (const [a, bb, d] of tris) B.face([at(pts[a], hgt), at(pts[bb], hgt), at(pts[d], hgt)], [[.5, .5], [.5, .5], [.5, .5]], UV.white, church ? lin('#5d6470') : lin('#64676d'), [0, 0, 1]);
+        const fc = church ? lin('#5d6470') : lin('#6f7175', .9 + rand() * .15);
+        for (const [a, bb, d] of tris) B.face([at(pts[a], hgt), at(pts[bb], hgt), at(pts[d], hgt)], [[.5, .5], [.5, .5], [.5, .5]], UV.white, fc, [0, 0, 1]);
+        if (!church) for (let k = 0; k < Math.min(4, Math.abs(area) / 160); k++) { // rooftop plant and vents
+          const q = lerp(c, pts[Math.floor(rand() * pts.length)], .25 + rand() * .4);
+          if (pointInPoly(q, pts)) box(q, [1, 0], .8 + rand() * 1.6, .8 + rand() * 1.2, hgt, hgt + .5 + rand() * .7, UV.white, lin('#b9bbbd'), UV.white, lin('#8f9295'));
+        }
+        if (!church) for (let i = 0; i < pts.length; i++) { // parapet with coping
+          const p = pts[i], q = pts[(i + 1) % pts.length], d = sub(q, p), L = len(d);
+          if (L > .3) box(lerp(p, q, .5), nrm(d), L + .25, .25, hgt, hgt + .45, U(A.wall(m)), col, UV.white, lin('#d9d2c4'), true);
+        }
       }
       if (church) { // tower with battlements and a little spire
         const s = lin('#d0c6ae');
