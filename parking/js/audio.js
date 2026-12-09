@@ -1,8 +1,20 @@
 // Audio: one streamed music element (radio), decoded voice + SFX buffers, engine loop, ducking.
+
+// New v2 SFX keys fall back to an existing sound (key, rate, vol) until their own files exist in audio.json.
+const SFX_FALLBACK = {
+  coin: ['click', 1.9, .55], pickup: ['whoosh', 1.4, .8], item_ready: ['click', 1.3, .7], espresso_boost: ['boost', 1, 1],
+  clamp: ['bin_crash', 1.7, .8], car_alarm: ['horn', .78, .55], cone_hit: ['bin_crash', 2.1, .6], spin_out: ['tyre_screech', 1.1, .7],
+  snap_park: ['park_ding', .8, .8], style_bonus: ['go_beep', 1.35, .5], combo_up: ['countdown_beep', 1.6, .5],
+  fast_forward: ['whoosh', .6, .9], whistle_warden: ['warden_whistle', 1, 1], level_up: ['crowd_cheer', 1, .6],
+  unlock: ['go_beep', 1, .7], cash_register: ['click', 1.5, .6], ui_buy: ['click', 1.2, .8],
+};
+// New v2 voice keys fall back to an existing line set while Agent A's files are missing.
+const VOICE_FALLBACK = { music_stopped_big: 'music_stop', handbrake_park: 'player_parked', player_clamped: 'hazard_warden' };
+
 export class Audio {
   constructor(base) {
     this.base = base; this.muted = false; this.voiceBufs = {}; this.sfxBufs = {}; this.raw = {};
-    this.lastLine = {}; this.onSub = null; this.speaking = null;
+    this.lastLine = {}; this.onSub = null; this.speaking = null; this.bad = new Set();
   }
   async loadManifests() {
     const j = async (u) => { try { return await (await fetch(this.base + u)).json(); } catch { return null; } };
@@ -16,7 +28,7 @@ export class Audio {
     for (const arr of Object.values(this.vm.lines || {})) arr.forEach(l => files.push('voice/' + l.file));
     let n = 0;
     await Promise.all(files.map(async f => {
-      try { this.raw[f] = await (await fetch(this.base + f)).arrayBuffer(); } catch { }
+      try { const r = await fetch(this.base + f); if (r.ok) this.raw[f] = await r.arrayBuffer(); else this.bad.add(f); } catch { }
       onProgress?.(++n / files.length);
     }));
   }
@@ -46,25 +58,34 @@ export class Audio {
   }
   async buf(f) {
     if (this.sfxBufs[f]) return this.sfxBufs[f];
+    if (this.bad.has(f) || !this.ctx) return null;
     let raw = this.raw[f];
-    if (!raw) { try { raw = await (await fetch(this.base + f)).arrayBuffer(); } catch { return null; } }
+    if (!raw) { try { const r = await fetch(this.base + f); if (!r.ok) throw 0; raw = await r.arrayBuffer(); } catch { this.bad.add(f); return null; } }
     try {
       const b = await new Promise((res, rej) => { const pr = this.ctx.decodeAudioData(raw.slice(0), res, rej); pr?.catch?.(rej); });
       return (this.sfxBufs[f] = b);
-    } catch (e) { console.warn('audio decode failed', f); return null; }
+    } catch (e) { if (!this.bad.has(f)) console.warn('audio decode failed', f); this.bad.add(f); return null; }
   }
   setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 1; if (this.el) this.el.muted = m; }
 
   // ---------- SFX ----------
+  hasSfx(key) { return !!this.am.sfx?.[key]; }
+  // Plays an SFX by key. Missing keys, missing files and undecodable files are all silent no-ops.
   async sfx(key, opts = {}, preload = false) {
-    const v = this.am.sfx?.[key]; if (!v || !this.ctx) return;
-    const list = (Array.isArray(v) ? v : [v]).map(f => typeof f === 'string' ? f : f.file);
-    if (preload) { list.forEach(f => this.buf(f)); return; }
-    const f = list[Math.floor(Math.random() * list.length)], b = await this.buf(f); if (!b) return;
-    const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
-    s.buffer = b; s.playbackRate.value = opts?.rate ?? (1 + (Math.random() - .5) * .08);
-    g.gain.value = opts?.vol ?? 1; s.connect(g); g.connect(this.sfxG); s.start();
-    return s;
+    try {
+      if (!this.ctx || !this.am) return;
+      let v = this.am.sfx?.[key], rm = 1, vm = 1;
+      if (!v && !preload && SFX_FALLBACK[key]) { const [k2, r2, v2] = SFX_FALLBACK[key]; v = this.am.sfx?.[k2]; rm = r2; vm = v2; }
+      if (!v) return;
+      const list = (Array.isArray(v) ? v : [v]).map(f => typeof f === 'string' ? f : f?.file).filter(Boolean);
+      if (!list.length) return;
+      if (preload) { list.forEach(f => this.buf(f)); return; }
+      const f = list[Math.floor(Math.random() * list.length)], b = await this.buf(f); if (!b) return;
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+      s.buffer = b; s.playbackRate.value = (opts?.rate ?? (1 + (Math.random() - .5) * .08)) * rm;
+      g.gain.value = Math.max(0, (opts?.vol ?? 1) * vm); s.connect(g); g.connect(this.sfxG); s.start();
+      return s;
+    } catch { return; }
   }
   // ---------- engine ----------
   async engineStart() {
@@ -110,7 +131,9 @@ export class Audio {
   }
   // ---------- DJ voice ----------
   has(key) { return !!this.vm.lines?.[key]?.length; }
+  stopVoice() { if (this.speaking) { try { this.speaking.s.stop(); } catch { } } }
   async say(key, { interrupt = true, priority = 1 } = {}) {
+    if (!this.has(key) && VOICE_FALLBACK[key]) key = VOICE_FALLBACK[key];
     const lines = this.vm.lines?.[key]; if (!lines?.length || !this.ctx) return 0;
     if (this.speaking && !interrupt) return 0;
     if (this.speaking && this.speaking.priority > priority) return 0;
