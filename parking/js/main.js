@@ -5,6 +5,8 @@ import { Garage, Residents, Car, AIDriver, K, wrap } from './cars.js';
 import { Audio } from './audio.js';
 import * as TX from './textures.js';
 import { FX } from './fx.js';
+import { progress } from './progress.js';
+import { MetaUI } from './metaui.js';
 
 const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -14,12 +16,18 @@ const store = {
   set(k, v) { try { localStorage.setItem('kye_' + k, JSON.stringify(v)); } catch { } },
 };
 
+// The garage (Agent P). `price` 0 = free. `stats` drive the physics (speed, accel, turn, mass).
+// `alt` = stand-in model if this build's Garage didn't load `role`. `perk` is shown in the picker.
 const PLAYER_CARS = [
-  { id: 'tank', name: 'The School-Run Tank', desc: 'Massive. Slow to turn. Wins arguments.', role: 'suv_luxury', colour: 'royal_blue', stats: { speed: 14.5, accel: 7.5, turn: .55, mass: 1.7 } },
-  { id: 'hatch', name: 'The Hot Hatch', desc: 'Nippy, cheeky, slightly dented.', role: 'hatch', colour: 'orange', stats: { speed: 16, accel: 9.5, turn: .62, mass: 1.0 } },
-  { id: 'crisis', name: 'The Mid-Life Crisis', desc: 'Very fast. Very red. Very loud.', role: 'sports', colour: 'red', stats: { speed: 18.5, accel: 11, turn: .52, mass: .9 } },
-  { id: 'cab', name: 'The Black Cab', desc: 'Turns on a sixpence. Knows a shortcut.', role: 'taxi', colour: 'black', stats: { speed: 15, accel: 8.5, turn: .75, mass: 1.2 } },
-  { id: 'van', name: 'White Van Man', desc: 'Heavy. Pushy. Parks wherever he likes.', role: 'delivery_van', colour: 'white', stats: { speed: 13.5, accel: 7, turn: .5, mass: 2.2 } },
+  { id: 'tank', name: 'The School-Run Tank', desc: 'Massive. Slow to turn. Wins arguments.', role: 'suv_luxury', colour: 'royal_blue', price: 0, stats: { speed: 14.5, accel: 7.5, turn: .55, mass: 1.7 } },
+  { id: 'hatch', name: 'The Hot Hatch', desc: 'Nippy, cheeky, slightly dented.', role: 'hatch', colour: 'orange', price: 0, stats: { speed: 16, accel: 9.5, turn: .62, mass: 1.0 } },
+  { id: 'cab', name: 'The Black Cab', desc: 'Turns on a sixpence. Knows a shortcut.', role: 'taxi', colour: 'black', price: 300, stats: { speed: 15, accel: 8.5, turn: .75, mass: 1.2 } },
+  { id: 'van', name: 'White Van Man', desc: 'Heavy. Pushy. Parks wherever he likes.', role: 'delivery_van', colour: 'white', price: 600, stats: { speed: 13.5, accel: 7, turn: .5, mass: 2.2 } },
+  { id: 'crisis', name: 'The Mid-Life Crisis', desc: 'Very fast. Very red. Very loud.', role: 'sports', colour: 'red', price: 1000, stats: { speed: 18.5, accel: 11, turn: .52, mass: .9 } },
+  { id: 'panda', name: 'The Panda Car', desc: 'Blues and twos. Everyone suddenly drives very politely.', perk: 'Siren: rivals give way', role: 'police', alt: 'sedan', colour: 'white', price: 1500, stats: { speed: 16.5, accel: 9.5, turn: .66, mass: 1.3 } },
+  { id: 'binlorry', name: 'The Bin Lorry', desc: 'Enormous. Unstoppable. Only comes on Tuesdays.', perk: 'Heaviest motor in AL3', role: 'bin_lorry', alt: 'delivery_van', colour: 'green', price: 2500, stats: { speed: 13, accel: 6.5, turn: .47, mass: 3.2 } },
+  { id: 'ambo', name: 'The Ambo', desc: 'Quick, tall, and nobody argues with it.', role: 'ambulance', alt: 'van', colour: 'white', price: 4000, stats: { speed: 17.5, accel: 10.5, turn: .62, mass: 1.6 } },
+  { id: 'fire', name: 'The Trumpton Special', desc: 'Pugh, Pugh, Barney McGrew, Cuthbert, Dibble… and you.', perk: 'Top of the garage', role: 'fire_engine', alt: 'delivery_van', colour: 'red', price: 6000, stats: { speed: 17, accel: 9.5, turn: .54, mass: 2.8 } },
 ];
 const RIVALS = [
   { name: 'Rupert', role: 'suv_luxury', colour: 'black', stats: { speed: 14, accel: 7.5, turn: .55, mass: 1.7 }, p: { cruise: 9, race: 14, react: [.3, .7], rude: true } },
@@ -222,17 +230,7 @@ class Game {
 
   // ------------------------------------------------------------------ UI
   setupUI() {
-    this.pickIdx = store.get('car', 0) % PLAYER_CARS.length;
-    const showPick = () => {
-      const p = PLAYER_CARS[this.pickIdx]; $('pName').textContent = p.name; $('pDesc').textContent = p.desc;
-      const bars = [['Speed', (p.stats.speed - 12) / 7], ['Turning', (p.stats.turn - .45) / .32], ['Weight', (p.stats.mass - .8) / 1.5]];
-      $('pStats').innerHTML = bars.map(([n, v]) => `<span>${n}</span><i style="width:${Math.round(15 + v * 85)}%"></i>`).join('');
-      store.set('car', this.pickIdx);
-      if (this.state === 'attract' && this.cars?.[0]) this.attract();
-    };
-    $('pPrev').onclick = () => { this.pickIdx = (this.pickIdx + PLAYER_CARS.length - 1) % PLAYER_CARS.length; this.audio.sfx('click'); showPick(); };
-    $('pNext').onclick = () => { this.pickIdx = (this.pickIdx + 1) % PLAYER_CARS.length; this.audio.sfx('click'); showPick(); };
-    showPick();
+    this.meta = new MetaUI(this, PLAYER_CARS); // garage picker, missions, rank, wallet, daily bonus (sets this.pickIdx)
     $('bTune').onclick = () => {
       this.audio.unlock(); $('loader').classList.add('hidden'); $('menu').classList.remove('hidden');
       this.audio.sfx('radio_pips', { vol: .7 });
@@ -254,7 +252,6 @@ class Game {
     $('bWatch').onclick = () => {
       this.audio.sfx('click'); show(null); this.watching = true; $('hud').classList.add('watch');
       this.audio.stopMusic(); if (this.alive().length > 1) this.nextRound(); };
-    const wins = store.get('wins', 0); $('best').textContent = wins ? `Spaces won: ${wins} 🏆`.replace(' 🏆', '') : '';
   }
   async loadCredits() {
     if (this.creditsLoaded) return; this.creditsLoaded = true;
@@ -608,14 +605,10 @@ class Game {
   gameOver(won, winner) {
     this.state = 'over';
     if (!won && !winner) { this.after(() => this.audio.say('game_over', { interrupt: false }), 2500); this.audio.playMusic(this.audio.track('lose', 0), { vol: .8 }); }
-    const n = this.cars.length, place = this.stats.place || 1;
-    const ord = (p) => p + (p % 10 === 1 && p !== 11 ? 'st' : p % 10 === 2 && p !== 12 ? 'nd' : p % 10 === 3 && p !== 13 ? 'rd' : 'th');
-    $('resIcon').textContent = won ? 'P' : 'X'; $('resIcon').className = won ? '' : 'lose';
-    $('resTitle').textContent = won ? 'You got the space!' : winner ? `${winner.name} wins` : 'You\'re out!';
-    $('resText').textContent = won ? 'Champion of AL3. The neighbours are furious.' : winner ? `${winner.name} bagged the last space on the street.` : `You finished ${ord(place)} of ${n}. The Park & Ride bus leaves every 20 minutes.`;
-    const secs = Math.round((performance.now() - this.stats.start) / 1000);
-    $('resStats').innerHTML = [['Finish', ord(this.player?.state === 'out' ? place : 1) + ' of ' + n], ['Rounds survived', this.stats.rounds], ['Bumps', this.stats.bumps], ['Time', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`]]
-      .map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
+    // ---- results (Agent P): bank the game with progress (idempotent per game) and animate the results
+    const n = this.cars.length, place = won ? 1 : this.stats.place || 1;
+    const summary = progress.event('game_end', { gid: this.gen, won: !!won, round: this.round, place, score: this.score, coins: this.coinsThisGame, carId: PLAYER_CARS[this.pickIdx]?.id, stats: { ...this.stats } });
+    if (summary) this.meta.showResults(summary, { won, winner, place, n });
     $('bWatch').classList.toggle('hidden', !!(won || winner) || this.alive().length < 2);
     this.show('result');
     if (won || winner) { $('hud').classList.add('hidden'); }
