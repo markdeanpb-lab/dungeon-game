@@ -689,7 +689,7 @@ export class World {
       }
     }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3));
-    const wires = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x1c1c1c, transparent: true, opacity: .75 }));
+    const wires = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x3a3a3a, transparent: true, opacity: .14, depthWrite: false })); // UI: faint, so they don't score black lines across the top-down view
     wires.frustumCulled = false; this.scene.add(wires);
     this.townStats = { chunks: meshes.length, tris: B.total() / 3, houseTris: houseTris / 3, houses: houses.length };
   }

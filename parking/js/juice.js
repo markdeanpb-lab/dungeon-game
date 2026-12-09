@@ -1,5 +1,7 @@
 // HUD juice: world-anchored score pop-ups, rival speech bubbles and the big style-bonus stack.
 // DOM nodes are pooled; per frame we only write transforms/opacity.
+// Declutter rules: at most one "big" (worded) pop on screen at a time (the rest queue up, briefly),
+// small "+10" coin pops are free; at most two rival bubbles at once; nothing big while the style stack shows.
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
@@ -16,8 +18,11 @@ export const RIVAL_LINES = {
   Barbara: { steal: ['Coming through, love!', 'Mine! Ta-ra!'], stolen: ["I'm telling Sandra about you.", 'Going on Nextdoor, that.'], out: ['This is going on Nextdoor.'], clamped: ['Oh, for crying out loud!'] },
   _: { steal: ['Mine!', 'Ha! Too slow!'], stolen: ['Oi! That was mine!'], out: ['Not the Park & Ride!'], clamped: ['Oh, come ON!'], hit: ['Oi!', 'WHAT was that?!', 'My hair!', 'Watch it!'] },
 };
+// "Your mates as rivals": a mate's name borrows the personality (bubble lines) of the rival it replaced.
+const ALIAS = {};
+export function setRivalAliases(map) { for (const k in ALIAS) delete ALIAS[k]; Object.assign(ALIAS, map || {}); }
 export function rivalLine(name, kind) {
-  const L = (RIVAL_LINES[name] || RIVAL_LINES._)[kind] || RIVAL_LINES._[kind];
+  const L = (RIVAL_LINES[ALIAS[name] || name] || RIVAL_LINES._)[kind] || RIVAL_LINES._[kind];
   return L[Math.floor(Math.random() * L.length)];
 }
 
@@ -27,7 +32,8 @@ export class Juice {
     const pops = $('pops'), bubs = $('bubbles');
     this.pops = []; this.bubs = [];
     for (let i = 0; i < 12; i++) { const d = document.createElement('div'); d.className = 'pop'; d.style.display = 'none'; pops.appendChild(d); this.pops.push({ d, t: 0, life: 0, x: 0, y: 0, h: 0, on: false }); }
-    for (let i = 0; i < 4; i++) {
+    this.bigQ = []; this.bigOn = null;
+    for (let i = 0; i < 2; i++) {
       const d = document.createElement('div'); d.className = 'bub'; d.style.display = 'none'; bubs.appendChild(d);
       this.bubs.push({ d, t: 0, life: 0, car: null, on: false });
     }
@@ -35,7 +41,17 @@ export class Juice {
   }
   // world-space pop-up ("+10", "CAR ALARM! +50")
   pop(x, y, text, cls = '', h = 3, life = 1.1) {
+    const big = /[A-Z]{2}/.test(text) || /\b(big|hit|neg|turbo)\b/.test(cls); // worded / coloured pops are "big"
+    if (big && (this.bigOn || this.stackOn())) { // queue it (keep the newest 2), shown one at a time
+      this.bigQ.push([x, y, text, cls, h, life]); if (this.bigQ.length > 2) this.bigQ.shift(); return;
+    }
+    this.show(x, y, text, cls, h, life, big);
+  }
+  stackOn() { return !this.stack.classList.contains('hidden') && !this.stack.classList.contains('fade'); }
+  show(x, y, text, cls, h, life, big) {
     let p = this.pops.find(p => !p.on); if (!p) p = this.pops.reduce((a, b) => (a.t > b.t ? a : b));
+    if (p === this.bigOn) this.bigOn = null;
+    p.big = big; if (big) this.bigOn = p;
     p.on = true; p.t = 0; p.life = life; p.x = x; p.y = y; p.h = h;
     p.d.className = 'pop ' + cls; p.d.textContent = text; p.d.style.display = ''; p.d.style.opacity = 1;
     p.w = p.d.offsetWidth * 1.15; // measured once so long pop-ups can be kept on screen
@@ -45,18 +61,22 @@ export class Juice {
     let b = this.bubs.find(b => b.car === car) || this.bubs.find(b => !b.on) || this.bubs.reduce((a, b) => (a.t > b.t ? a : b));
     b.on = true; b.t = 0; b.life = life; b.car = car; b.d.textContent = text; b.d.style.display = ''; b.d.style.opacity = 1;
   }
-  // big centre-screen list of style bonuses that slam in one after another
+  // style bonuses above the car: the first slams in big, the rest follow as small chips
   styles(lines) {
     const s = this.stack; s.innerHTML = '';
     lines.forEach(([name, pts], i) => {
       const d = document.createElement('div'); d.className = i === 0 ? 'st first' : 'st'; d.style.animationDelay = (i * .22) + 's';
       d.innerHTML = `${name} <b>${pts > 0 ? '+' : ''}${pts}</b>`; s.appendChild(d);
     });
+    $('banner')?.classList.add('hidden'); // one big message at a time
+    for (const p of this.pops) if (p.on && p.big) { p.on = false; p.d.style.display = 'none'; }
+    this.bigOn = null;
     s.classList.remove('hidden', 'fade'); void s.offsetWidth;
     clearTimeout(this._st); this._st = setTimeout(() => s.classList.add('fade'), 1300 + lines.length * 220);
     clearTimeout(this._st2); this._st2 = setTimeout(() => s.classList.add('hidden'), 1900 + lines.length * 220);
   }
   clear() {
+    this.bigQ.length = 0; this.bigOn = null;
     for (const p of this.pops) { p.on = false; p.d.style.display = 'none'; }
     for (const b of this.bubs) { b.on = false; b.car = null; b.d.style.display = 'none'; }
     this.stack.classList.add('hidden');
@@ -65,7 +85,7 @@ export class Juice {
     const W = innerWidth, H = innerHeight, cam = this.camera;
     for (const p of this.pops) {
       if (!p.on) continue;
-      p.t += dt; if (p.t >= p.life) { p.on = false; p.d.style.display = 'none'; continue; }
+      p.t += dt; if (p.t >= p.life) { p.on = false; p.d.style.display = 'none'; if (p === this.bigOn) this.bigOn = null; continue; }
       v.set(p.x, p.h + p.t * 2.2, -p.y).project(cam);
       if (v.z > 1) { p.d.style.opacity = 0; continue; }
       const k = p.t / p.life, s = k < .15 ? .6 + k / .15 * .55 : 1.15 - Math.min(.15, (k - .15) * .5);
@@ -73,6 +93,7 @@ export class Juice {
       p.d.style.transform = `translate(${sx}px,${(-v.y * .5 + .5) * H}px) translate(-50%,-50%) scale(${s.toFixed(2)})`;
       p.d.style.opacity = k > .7 ? ((1 - k) / .3).toFixed(2) : 1;
     }
+    if (!this.bigOn && this.bigQ.length && !this.stackOn()) { const q = this.bigQ.shift(); this.show(q[0], q[1], q[2], q[3], q[4], Math.min(q[5], .9), true); }
     for (const b of this.bubs) {
       if (!b.on) continue;
       b.t += dt; const c = b.car;

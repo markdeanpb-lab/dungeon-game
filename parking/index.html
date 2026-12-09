@@ -17,48 +17,49 @@
 <body>
 <canvas id="gl"></canvas>
 
-<!-- HUD -->
+<!-- HUD: in play only the phase, survivors, YOU, space arrows and the controls. -->
 <div id="hud" class="hidden">
-  <div id="radio">
-    <div class="dial"><b>97.4</b><span>FM</span></div>
-    <div class="radio-txt">
-      <div class="station">Kerbside FM <i id="onair">ON AIR</i></div>
-      <div class="np"><span id="eq"><i></i><i></i><i></i><i></i></span><span id="np">Warming up…</span></div>
-    </div>
-  </div>
-  <div id="topc">
-    <div id="status">
-      <div id="roundLbl">Round 1</div>
-      <div id="phaseLbl">KEEP DRIVING</div>
-      <div id="countLbl">8 cars · 7 spaces</div>
-    </div>
-    <div id="scoreBox"><b id="score">0</b><span id="coinsLbl">£0</span></div>
-    <div id="combo" class="hidden"></div>
-  </div>
-  <canvas id="minimap" width="220" height="220"></canvas>
-  <div id="rivals"></div>
   <div id="speedlines"></div>
   <div id="flash"></div>
   <div id="pops"></div>
   <div id="bubbles"></div>
   <div id="styleStack" class="hidden"></div>
-  <div id="sub" class="hidden"><b>DJ Double Yellow</b><span id="subTxt"></span></div>
   <div id="camFlash"></div>
-  <div id="evChips"></div>
-  <div id="evCard" class="hidden"><span class="ev-ic"></span><div class="ev-t"><b></b><span></span></div></div>
+  <div id="arrows"></div>
+  <div id="topbar">
+    <button id="bPause" aria-label="Pause"><i></i><i></i></button>
+    <div id="phase" class="drive" role="status" aria-live="polite"><span id="phIc">♪</span><span id="phT">DRIVE</span><b id="phN"></b><span id="phBar"><i></i></span></div>
+    <div id="alive" aria-label="Cars still in"><span class="ac"></span><b id="aliveN">6/6</b></div>
+  </div>
+  <div id="fxIcons"></div>
+  <div id="ticker">
+    <div id="evCard" class="hidden"><span class="ev-ic"></span><div class="ev-t"><b></b><span></span></div></div>
+    <div id="sub" class="hidden"><span id="subTxt"></span></div>
+    <div id="npToast" class="hidden"></div>
+  </div>
   <div id="banner" class="hidden"></div>
-  <div id="arrow" class="hidden"><svg viewBox="0 0 40 40"><path d="M20 3 L36 33 L20 25 L4 33 Z"/></svg><span>P</span></div>
   <div id="warn" class="hidden">KEEP MOVING!</div>
+  <div id="coach" class="hidden" aria-hidden="true"><div class="cring"></div><div class="cthumb"></div><span>DRAG TO STEER</span></div>
+  <div id="revTip" class="hidden">Stuck?<br>Hold <b>REV</b> + drag</div>
   <div id="stick" class="hidden"><div id="knob"></div></div>
   <div id="btns">
     <button id="bItem" aria-label="Use item or honk"><span class="ic"></span><span class="lb">HONK</span></button>
     <button id="bRev" aria-label="Reverse">REV</button>
   </div>
-  <button id="bPause" aria-label="Pause">II</button>
-  <button id="bFF" class="hidden" aria-label="Fast forward">⏩ FAST FORWARD</button>
+  <button id="bFF" class="hidden" aria-label="Fast forward">⏩ SKIP</button>
   <div id="ffBadge" class="hidden">⏩ 3×</div>
   <div id="skipHint" class="hidden">Tap to skip</div>
-  <div id="hint">Drag on the left to steer · Grab <b>?</b> boxes for items · Hold a hard turn to drift</div>
+  <!-- Retired HUD (kept, hidden, so gameplay code that still writes to these ids is harmless) -->
+  <div id="legacyHud" hidden>
+    <div id="radio"><span id="np"></span><span id="eq"></span><i id="onair"></i></div>
+    <div id="topc"><div id="status"><div id="roundLbl"></div><div id="phaseLbl"></div><div id="countLbl"></div></div>
+      <div id="scoreBox"><b id="score">0</b><span id="coinsLbl"></span></div><div id="combo" class="hidden"></div></div>
+    <canvas id="minimap" width="220" height="220"></canvas>
+    <div id="rivals"></div>
+    <div id="evChips"></div>
+    <div id="arrow" class="hidden"></div>
+    <div id="hint"></div>
+  </div>
 </div>
 
 <!-- Loading / tap-to-start -->
@@ -81,7 +82,7 @@
       <div class="coinpill" id="mWallet"><span class="coin">£</span><b id="mCoinN">0</b></div>
     </div>
   </div>
-  <div class="logo"><span class="l1">KERB YOUR</span><span class="l2">ENTHUSIASM</span><span class="tag">Musical parking spaces · St Albans AL3</span></div>
+  <div class="logo"><span class="l1">KERB YOUR</span><span class="l2">ENTHUSIASM</span><span class="tag">Musical chairs with parking spaces</span></div>
   <div class="mspace"></div>
   <div class="garage">
     <button id="pPrev" class="arrowbtn" aria-label="Previous car">‹</button>
@@ -96,11 +97,15 @@
     <button id="pNext" class="arrowbtn" aria-label="Next car">›</button>
   </div>
   <button id="bPlay" class="big">PLAY</button>
+  <div class="mplay2">
+    <button id="bDaily" class="mbtn mdaily" aria-label="Daily Street: today's game"><span class="mb-ic">📅</span><span class="mb-t"><b>DAILY</b><small id="bDailyS">#1</small></span></button>
+    <button id="bMates" class="mbtn" aria-label="Add your mates as rivals"><span class="mb-ic">👥</span><span class="mb-t"><b>MATES</b><small id="bMatesS">Add names</small></span></button>
+  </div>
   <div class="missions" id="mMissions"></div>
   <div class="row mutil">
     <button id="bHow" class="small">How to play</button>
     <button id="bCredits" class="small">Credits</button>
-    <button id="bMute" class="small">Sound: on</button>
+    <button id="bMute" class="small" aria-label="Sound on">🔊</button>
   </div>
   <div class="best" id="best"></div>
   <div id="dailyPop" class="mpop hidden" role="dialog" aria-label="Daily bonus">
@@ -112,19 +117,26 @@
       <div class="dp-note" id="dpNote"></div>
     </div>
   </div>
+  <div id="matesPop" class="mpop hidden" role="dialog" aria-label="Your mates">
+    <div class="mpop-card">
+      <div class="dp-ribbon">YOUR MATES</div>
+      <div class="mp-note">They become your rivals</div>
+      <div id="mateIns" class="mate-ins"></div>
+      <button id="mSave" class="big">SAVE</button>
+    </div>
+  </div>
   <div id="flyLayer" class="flylayer"></div>
 </div>
 
 <div id="how" class="screen panel hidden">
   <h2>How to play</h2>
-  <ol>
-    <li><b>Music on:</b> keep driving round the block. Grab <b>£1 coins</b> (chain them for a combo) and <b>?</b> permit boxes for items: ☕ espresso turbo, 🔒 wheel clamp, 📢 car alarm, 🚧 cones. Stop for too long and the warden fines you.</li>
-    <li><b>Music stops:</b> the cones vanish. Race to a glowing <span class="pchip">P</span>; get close and it <b>snaps</b> you in. Style points for handbrake, reverse and stolen parks.</li>
-    <li>There's always <b>one space fewer than cars</b>. Whoever's left driving gets sent to the Park &amp; Ride.</li>
-    <li>Last car parked wins the street.</li>
-  </ol>
-  <p class="ctl"><b>Phone:</b> drag anywhere on the left half to steer the way you want to go. Hold a hard turn at speed to drift, let go for a mini-turbo. Hold <b>REV</b> to reverse, tap the <b>ITEM</b> button to use your item (it honks when empty).<br><b>Keyboard:</b> arrows / WASD, space = item / horn, shift = reverse.</p>
-  <p class="ctl">Wheelie bins are knock-over-able. Vans double-park. Nobody indicates.</p>
+  <div class="picto">
+    <div class="pc"><div class="pi"><span class="pi-big">♪</span><span>🚗💨</span></div><b>♪ = drive</b></div>
+    <div class="pc"><div class="pi"><span class="pi-big mute">♪</span><span class="pchip">P</span></div><b>Silence = park</b></div>
+    <div class="pc"><div class="pi pi-col"><span>🚗🚗🚗</span><span><span class="pchip">P</span><span class="pchip">P</span></span></div><b>One space short</b></div>
+    <div class="pc"><div class="pi"><span>🚗</span><span class="pi-x">✕</span></div><b>No space = out</b></div>
+  </div>
+  <p class="ctl"><span class="ctl-i">👆</span> drag = steer <span class="revchip">REV</span> = reverse</p>
   <button class="big back">GOT IT</button>
 </div>
 
@@ -146,6 +158,7 @@
       <div id="resIcon">P</div>
       <div class="res-ht"><h2 id="resTitle">You're out!</h2><p id="resText"></p></div>
     </div>
+    <div id="resGrid" class="res-grid"></div>
     <div class="res-score card">
       <div id="rLines" class="res-lines"></div>
       <div class="res-total"><span>SCORE</span><em id="rBest" class="beststamp hidden">NEW BEST!</em><b id="rScore">0</b></div>
@@ -154,7 +167,8 @@
     <div class="res-cta">
       <button id="bAgain" class="big huge">PLAY AGAIN</button>
       <div class="row">
-        <button id="bWatch" class="small">Watch the rest</button>
+        <button id="bShare" class="small share"><span aria-hidden="true">↗</span> SHARE</button>
+        <button id="bWatch" class="small">Watch</button>
         <button id="bMenu" class="small">Menu</button>
       </div>
     </div>
@@ -173,6 +187,7 @@
   <div id="resStats" hidden></div>
   <div id="lvlPop" class="lvlpop hidden"><div class="lp-in"><small>LEVEL UP!</small><b id="lpLv">2</b><span id="lpTitle">Learner Driver</span><em id="lpCoins">+£60</em></div></div>
   <div id="rFly" class="flylayer"></div>
+  <div id="shareToast" class="hidden">Copied! Paste it to your mates</div>
 </div>
 
 <div id="fatal" class="screen panel hidden"><h2>Oh no</h2><p id="fatalTxt"></p></div>
