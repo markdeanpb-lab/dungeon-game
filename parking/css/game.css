@@ -197,6 +197,7 @@ button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
   #bItem.has .ic,#bItem.roll .ic{font-size:30px}
   #bFF,#ffBadge{bottom:calc(96px + var(--sab))}
   #skipHint{bottom:auto;top:calc(128px + var(--sat));left:calc(10px + var(--sal));transform:none}
+  #hint{max-width:22vw;font-size:12px}
   #styleStack{top:38%}
   #styleStack .st{font-size:26px}#styleStack .st.first{font-size:40px}
 }

@@ -36,7 +36,7 @@ const RIVALS = [
   { name: 'Barbara', role: 'hatch', colour: 'pink', stats: { speed: 15, accel: 9, turn: .62, mass: 1.0 }, p: { cruise: 9.5, race: 14.5, react: [.35, .8] } },
 ];
 // v2 tuning
-const SCRAMBLE_T = 35, LAST_SPACE_T = 18, PARKED_CLAMP_T = 10, WATCH_T = 14; // scramble timers (sim seconds)
+const SCRAMBLE_T = 30, LAST_SPACE_T = 15, PARKED_CLAMP_T = 10, WATCH_T = 14; // scramble timers (sim seconds)
 const FF_DELAY = 1.5, FF_SCALE = 3, SLOWMO_T = .35, SLOWMO_SCALE = .3;       // fast-forward / slow-mo (real seconds)
 const SNAP_R = 4, SNAP_V = 10, AI_SNAP_R = 7, AI_SNAP_V = 8, SNAP_T = .35;    // snap-park assist
 const WARDEN_FINE = 50, SURVIVE_PTS = 100, WIN_PTS = 1000;
@@ -407,6 +407,7 @@ class Game {
     this.toys.clearCoins(); if (P) this.toys.layCoins(P.x, P.y, 6);
     this.toys.layBoxes(alive.length <= 3 ? 4 : 5, alive);
     this.bays = this.chooseBays(n);
+    for (const c of alive) if (c.ai) { c.ai.lure = this.bays; c.ai.repath(); }
     this.residents.setOpen(new Set(this.bays.map(b => b.id)));
     this.showBays();
     this.renderRivals();
@@ -883,7 +884,7 @@ class Game {
     for (const q of this.toys.cones) { q.on = false; q.o.visible = false; }
     for (const c of this.cars) { if (c.clampObj) { this.toys.freeClamp(c.clampObj); c.clampObj = null; } }
     this.toys.alarms.length = 0;
-    this.stopFF(); this._parkedAt = 0; this.playerTarget = null; this.slowT = 0;
+    this.stopFF(); this._parkedAt = 0; this.playerTarget = null; this.slowT = 0; this._cfBay = null;
   }
   distToPlayer(c) { const P = this.player; return P && P.state !== 'out' ? Math.hypot(c.x - P.x, c.y - P.y) : 40; }
   addScore(n, x, y, label = '', cls = '') {
@@ -1156,20 +1157,23 @@ class Game {
   }
   // "last space" cinematic once you're parked: frame the empty spaces and the rivals nearest to them
   cineFocus() {
-    if (this.state !== 'scramble' || this.ffWait < .4) return null;
+    if (this.state !== 'scramble' || this.ffWait < .9) return null;
     const P = this.player; if (P && P.state === 'drive' && !this.watching) return null;
     // the most contested free space = the one with a driving car closest to it; frame it and the rivals near it
-    let fb = null, fd = 1e9;
-    for (const b of this.bays) {
+    // (sticky: we stay on one space until it's taken, so the camera doesn't ping-pong)
+    let fb = this._cfBay && !this._cfBay.taken && this.bays.includes(this._cfBay) ? this._cfBay : null, fd = 1e9;
+    if (!fb) for (const b of this.bays) {
       if (b.taken) continue;
       if (!fb) fb = b;
       for (const c of this.cars) if (c.state === 'drive') { const d = Math.hypot(c.x - b.x, c.y - b.y); if (d < fd) { fd = d; fb = b; } }
     }
     if (!fb) return null;
+    this._cfBay = fb;
+    if (fd > 1e8) for (const c of this.cars) if (c.state === 'drive') fd = Math.min(fd, Math.hypot(c.x - fb.x, c.y - fb.y));
     let x0 = fb.x, x1 = fb.x, y0 = fb.y, y1 = fb.y;
     for (const c of this.cars) {
       if (c.state !== 'drive') continue;
-      const d = Math.hypot(c.x - fb.x, c.y - fb.y); if (d > Math.max(30, fd + 8) || d > 55) continue;
+      const d = Math.hypot(c.x - fb.x, c.y - fb.y); if (d > Math.max(30, fd + 8) || d > 75) continue;
       x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y);
     }
     const f = this._cf ||= {}; f.x = (x0 + x1) / 2; f.y = (y0 + y1) / 2; f.r = Math.max(x1 - x0, (y1 - y0) * (this.aspect || 1)) / 2;
@@ -1198,8 +1202,8 @@ class Game {
     if (cine) { // parked: cut to the fight for the last spaces (focus smoothed, camera follows it tightly)
       const s = this._cfs ||= { x: cine.x, y: cine.y, r: cine.r, on: false };
       if (!s.on) { s.x = cine.x; s.y = cine.y; s.r = cine.r; s.on = true; }
-      const k = Math.min(1, dt * 3); s.x += (cine.x - s.x) * k; s.y += (cine.y - s.y) * k; s.r += (cine.r - s.r) * k;
-      tx = s.x; ty = s.y; H = Math.max(30, Math.min(70, s.r * 1.15 + 20)) * (portrait ? 1.3 : 1); rate = 6;
+      const k = Math.min(1, dt * 5); s.x += (cine.x - s.x) * k; s.y += (cine.y - s.y) * k; s.r += (cine.r - s.r) * k;
+      tx = s.x; ty = s.y; H = Math.max(30, Math.min(80, s.r * 1.1 + 20)) * (portrait ? 1.3 : 1); rate = 6;
     } else {
       if (this._cfs) this._cfs.on = false;
       const lead = .55;

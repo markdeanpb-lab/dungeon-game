@@ -240,7 +240,15 @@ export class AIDriver {
   setCruise() { this.mode = 'cruise'; this.target = null; this.repath(); }
   repath() {
     const c = this.car, pr = this.world.project(c.x, c.y);
-    if (this.mode === 'cruise') this.path = this.world.sampleSteps(this.world.cruise(pr, c.h), 1.05);
+    if (this.mode === 'cruise') {
+      // musical chairs: while the music plays, circle past the coned-off spaces (main.js sets `lure`)
+      let r = null;
+      if (this.lure?.length && Math.random() < .65) {
+        const b = this.lure[Math.floor(Math.random() * this.lure.length)], s = Math.max(2, Math.min(b.e.len - 2, b.s + (Math.random() < .5 ? -8 : 8)));
+        r = this.world.route(pr, c.h, b.e, s); if (r && r.cost > 240) r = null;
+      }
+      this.path = this.world.sampleSteps(r ? r.steps : this.world.cruise(pr, c.h), 1.05);
+    }
     else if (this.target) {
       const r = this.world.route(pr, c.h, this.target.e, this.target.s);
       if (!r) { this.path = []; return; }
