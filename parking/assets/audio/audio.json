@@ -202,6 +202,50 @@
   "fast_forward": [
    "sfx/fast_forward_1.mp3",
    "sfx/fast_forward_2.mp3"
+  ],
+  "ev_good": [
+   "sfx/ev_good_1.mp3",
+   "sfx/ev_good_2.mp3"
+  ],
+  "ev_bad": [
+   "sfx/ev_bad_1.mp3",
+   "sfx/ev_bad_2.mp3"
+  ],
+  "dog_bark": [
+   "sfx/dog_bark_1.mp3",
+   "sfx/dog_bark_2.mp3"
+  ],
+  "duck_quack": [
+   "sfx/duck_quack_1.mp3",
+   "sfx/duck_quack_2.mp3"
+  ],
+  "reverse_beep": [
+   "sfx/reverse_beep.mp3"
+  ],
+  "boing": [
+   "sfx/boing_1.mp3",
+   "sfx/boing_2.mp3"
+  ],
+  "camera_flash": [
+   "sfx/camera_flash_1.mp3",
+   "sfx/camera_flash_2.mp3"
+  ],
+  "siren": [
+   "sfx/siren.wav"
+  ],
+  "bells": [
+   "sfx/bells.mp3"
+  ],
+  "magnet": [
+   "sfx/magnet_1.mp3",
+   "sfx/magnet_2.mp3"
+  ],
+  "phone_ping": [
+   "sfx/phone_ping_1.mp3",
+   "sfx/phone_ping_2.mp3"
+  ],
+  "traffic_light": [
+   "sfx/traffic_light.mp3"
   ]
  },
  "loops": {
@@ -212,6 +256,14 @@
    "sampleRate": 44100,
    "dur": 1.9220408163265306,
    "note": "Use the WAV for seamless looping (exact sample length, crossfaded seam). The MP3 copy has encoder padding at both ends and will click/gap if looped. Vary pitch via playbackRate (~0.8 idle .. 1.6 fast)."
+  },
+  "siren": {
+   "wav": "sfx/siren.wav",
+   "mp3": "sfx/siren.mp3",
+   "samples": 86253,
+   "sampleRate": 44100,
+   "dur": 1.9558503401360545,
+   "note": "Seamless crossfaded loop: play the WAV with AudioBufferSourceNode.loop (the MP3 copy has encoder padding and will gap if looped)."
   }
  },
  "credits": [
@@ -226,12 +278,14 @@
   "\"Local Forecast - Elevator\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
   "\"Fanfare for Space\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
   "Sound effects: freesound.org contributors (CC0) - see CREDITS.md",
-  "Sound effects (v2): Kenney (www.kenney.nl) and freesound.org contributors (CC0) - see CREDITS.md"
+  "Sound effects (v2): Kenney (www.kenney.nl) and freesound.org contributors (CC0) - see CREDITS.md",
+  "Sound effects (v3 events): Kenney (www.kenney.nl) and freesound.org contributors (CC0) - see CREDITS.md"
  ],
  "notes": {
   "music": "Loudness-normalised to -18 LUFS integrated, true peak <= -1.5 dBTP, MP3 128k stereo 44.1k. Round tracks start on the music (no intro silence); startMax leaves >= 40 s before the end/fade.",
   "sfx": "MP3 112k mono 44.1k; max momentary loudness (as played) ~ -10..-14 LUFS for main one-shots, -16..-18 whooshes, UI clicks quieter; sample peak <= -1.2 dBFS. MP3 decoders may add ~25 ms of encoder delay at the start of each file.",
   "lose": "music.lose is a short sad-trombone stinger (CC0); sfx.eliminated are shorter comedic fails.",
-  "sfx_v2": "v2 keys (coin, pickup, item_ready, espresso_boost, clamp, car_alarm, cone_hit, spin_out, snap_park, style_bonus, combo_up, level_up, unlock, cash_register, ui_buy, whistle_warden, fast_forward) use the same loudness rules. coin/combo_up are short and dry, so pitch-shifting via playbackRate works well. car_alarm_1 is exactly 4 pulses (4 x 0.502 s, the seam falls in a gap) and car_alarm_2 is 5 x 0.401 s of a continuous pulse tone; both can be looped with AudioBufferSourceNode.loop. whistle_warden reuses the v1 warden_whistle.mp3 plus a shorter referee blast."
+  "sfx_v2": "v2 keys (coin, pickup, item_ready, espresso_boost, clamp, car_alarm, cone_hit, spin_out, snap_park, style_bonus, combo_up, level_up, unlock, cash_register, ui_buy, whistle_warden, fast_forward) use the same loudness rules. coin/combo_up are short and dry, so pitch-shifting via playbackRate works well. car_alarm_1 is exactly 4 pulses (4 x 0.502 s, the seam falls in a gap) and car_alarm_2 is 5 x 0.401 s of a continuous pulse tone; both can be looped with AudioBufferSourceNode.loop. whistle_warden reuses the v1 warden_whistle.mp3 plus a shorter referee blast.",
+  "sfx_v3": "v3 random-event keys (ev_good, ev_bad, dog_bark, duck_quack, reverse_beep, boing, camera_flash, siren, bells, magnet, phone_ping, traffic_light) use the same loudness rules. ev_good/ev_bad are short rising / falling jingle stings for the event card. reverse_beep is exactly 3 beeps (3 x 0.998 s, seam in the gap) and traffic_light 4 beeps (4 x 0.259 s); both can be looped with AudioBufferSourceNode.loop. sfx.siren points at a seamless crossfaded WAV loop (see loops.siren): audio.sfx() returns the source node, so set .loop = true on it and stop() it when the ambulance has gone. phone_ping is a generic buzz + ping, deliberately not the WhatsApp tone."
  }
 }

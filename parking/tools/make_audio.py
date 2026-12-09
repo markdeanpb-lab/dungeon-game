@@ -14,6 +14,8 @@ Usage:
   python3 tools/make_audio.py --raw /path/to/raw_downloads [--download]
   python3 tools/make_audio.py --raw /path/to/raw_downloads --download --sfx2-only
         (v2: rebuild only the SFX2 table and merge it into the existing audio.json + CREDITS.md)
+  python3 tools/make_audio.py --raw /path/to/raw_downloads --download --sfx3-only
+        (v3: rebuild only the SFX3 random-event table and merge it into audio.json + CREDITS.md)
 
 Raw layout expected under --raw:
   music/<incompetech file name>.mp3   (e.g. "Monkeys Spinning Monkeys.mp3")
@@ -140,6 +142,7 @@ KENNEY = {
     "digital": ("Digital Audio", "Digital_SFX_Set.zip",
                 "https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc"),
     "jingles": ("Music Jingles", "jingleSounds_Kenney.zip", "https://opengameart.org/content/85-short-music-jingles"),
+    "scifi": ("Sci-Fi Sounds", "sci-fi_sounds.zip", "https://opengameart.org/content/sci-fi-sounds"),
 }
 
 
@@ -227,6 +230,69 @@ SFX2 = [
 # manifest entries that reuse files from the v1 set (listed first in their array)
 SFX2_REUSE = {"whistle_warden": ["sfx/warden_whistle.mp3"]}
 V2_CREDITS_MARK = "## Sound effects added in v2"
+
+# ---------------------------------------------------------------- v3 sfx ---
+# Random-event SFX (same format and loudness rules as SFX2). Extra options:
+#   keep_tail=True : no lead/tail trim, so a cut made on whole periods loops (seam in a silent gap)
+#   loop=dict(len, xfade, I) : crossfaded seamless loop built like engine_loop (exact-length WAV + MP3 copy);
+#                              the manifest's sfx entry points at the WAV, loops.<key> documents both.
+SFX3 = [
+    # event stings: Kenney jingles, rising (good) / falling (bad)
+    dict(key="ev_good_1", src=KN("jingles", "OGG/jingles_SAX/jingles_SAX02.ogg"),
+         st=0, en=None, fi=0.002, fo=0.12, tgt=-13),
+    dict(key="ev_good_2", src=KN("jingles", "OGG/jingles_PIZZA/jingles_PIZZA02.ogg"),
+         st=0, en=None, fi=0.002, fo=0.12, tgt=-13),
+    dict(key="ev_bad_1", src=KN("jingles", "OGG/jingles_SAX/jingles_SAX01.ogg"),
+         st=0, en=None, fi=0.002, fo=0.12, tgt=-13),
+    dict(key="ev_bad_2", src=KN("jingles", "OGG/jingles_PIZZA/jingles_PIZZA14.ogg"),
+         st=0, en=None, fi=0.002, fo=0.12, tgt=-13),
+    # cockapoo: small yappy dog
+    dict(key="dog_bark_1", src=FS(163459, "LittleBigSounds", "LBS_FX DOG Small Alert Bark001.wav",
+                                  "163/163459_2965892"),
+         st=0.1, en=1.45, fi=0.005, fo=0.15, tgt=-12),
+    dict(key="dog_bark_2", src=FS(484297, "giddster", "Small dog bark", "484/484297_1738686"),
+         st=0.6, en=1.6, fi=0.003, fo=0.15, tgt=-12, max_lim=6),
+    # Verulamium ducks: a flurry of real quacks, and a single cartoon quack
+    dict(key="duck_quack_1", src=FS(607226, "D4XX", "Ducks", "607/607226_887696"),
+         st=0, en=1.98, fi=0.005, fo=0.1, tgt=-13),
+    dict(key="duck_quack_2", src=FS(445960, "Breviceps", "Cartoon - Duck Quack", "445/445960_9159316"),
+         st=0, en=None, fi=0.003, fo=0.05, tgt=-13),
+    # bin lorry reversing: 3 beeps cut on whole 0.998 s periods starting in a gap, so it loops (seam in the gap)
+    dict(key="reverse_beep", src=FS(882933, "Qvantor", "Truck Reversing Beeps", "882/882933_19512113"),
+         st=0.75, en=3.7463, fi=0.003, fo=0.003, tgt=-15, keep_tail=True),
+    # pothole
+    dict(key="boing_1", src=FS(731262, "sdroliasnick", "cartoon-sound-single-boing", "731/731262_15869491"),
+         st=0, en=1.4, fi=0.002, fo=0.35, tgt=-12),
+    dict(key="boing_2", src=FS(540790, "magnuswaker", "Boing 2", "540/540790_11537497"),
+         st=0, en=None, fi=0.002, fo=0.2, tgt=-12),
+    # speed camera
+    dict(key="camera_flash_1", src=FS(353044, "montclairguy", "Camera shutter and flash combined",
+                                      "353/353044_5222728"),
+         st=0.8, en=2.3, fi=0.003, fo=0.4, tgt=-13),
+    dict(key="camera_flash_2", src=FS(61059, "xef6", "350d shutter.wav", "61/61059_607076"),
+         st=0, en=None, fi=0.002, fo=0.05, tgt=-13, max_lim=7),
+    # ambulance: real yelp siren (~0.32 s cycle), about 6 cycles crossfaded into a seamless loop
+    dict(key="siren", src=FS(469412, "sofialomba", "Ambulance siren", "469/469412_9715821"),
+         st=1.0, en=3.4, fi=0, fo=0, tgt=-15, loop=dict(len=1.95, xfade=0.15, I=-16)),
+    # cathedral bell-ringing practice
+    dict(key="bells", src=FS(554653, "HMTSCCSound", "bec bells pealing cropped.wav", "554/554653_7990256"),
+         st=0.2, en=3.6, fi=0.01, fo=0.9, tgt=-14),
+    # metal detectorist coin magnet: Kenney force-field hum
+    dict(key="magnet_1", src=KN("scifi", "Audio/forceField_001.ogg"),
+         st=0, en=None, fi=0.01, fo=0.15, tgt=-16),
+    dict(key="magnet_2", src=KN("scifi", "Audio/forceField_003.ogg"),
+         st=0, en=None, fi=0.01, fo=0.15, tgt=-16),
+    # neighbourhood WhatsApp: phone buzz + a generic rising notification (deliberately not the WhatsApp tone)
+    dict(key="phone_ping_1", src=FS(476836, "richwise", "phone short buzz", "476/476836_1481531"),
+         st=0, en=None, fi=0.003, fo=0.05, tgt=-14,
+         mix=[(FS(740423, "AnthonyRox", "Message Notification 4", "740/740423_2675894"), 0, None, 0.15, 0)]),
+    dict(key="phone_ping_2", src=FS(380482, "Jofae", "Chime Notification", "380/380482_6512973"),
+         st=0, en=None, fi=0.002, fo=0.05, tgt=-15),
+    # temporary traffic lights / crossing: 4 beeps on whole 0.2594 s periods starting in a gap (loops)
+    dict(key="traffic_light", src=FS(593968, "mincedbeats", "Traffic Light Beep.wav", "593/593968_723858"),
+         st=0.2, en=1.2378, fi=0.002, fo=0.002, tgt=-15, keep_tail=True),
+]
+V3_CREDITS_MARK = "## Sound effects added in v3 (random events)"
 
 
 # ---------------------------------------------------------------- helpers --
@@ -434,15 +500,15 @@ def src_path(raw, src):
     return dest
 
 
-def sfx2_sources():
-    for s in SFX2:
+def sfx2_sources(table=None):
+    for s in (SFX2 if table is None else table):
         yield s["src"]
         for m in s.get("mix", []):
             yield m[0]
 
 
-def download_sfx2(raw):
-    for src in sfx2_sources():
+def download_sfx2(raw, table=None):
+    for src in sfx2_sources(table):
         if src[0] == "fs":
             download(FS_PREVIEW.format(src[4]), os.path.join(raw, "sfx", f"{src[1]}.ogg"))
         else:
@@ -450,12 +516,30 @@ def download_sfx2(raw):
             download(OGA_FILE.format(z), os.path.join(raw, "kenney", z))
 
 
-def build_sfx2(raw, manifest, td, report):
-    """Process SFX2 into OUT/sfx and add their keys to manifest['sfx']. Returns credit rows."""
+def build_sfx2(raw, manifest, td, report, table=None, reuse=None):
+    """Process SFX2 (or another table in the same format, e.g. SFX3) into OUT/sfx and add their keys to
+    manifest['sfx']. Returns credit rows."""
     rows = []
-    for base, files in SFX2_REUSE.items():
+    table = SFX2 if table is None else table
+    reuse = SFX2_REUSE if reuse is None else reuse
+    for base, files in reuse.items():
         manifest["sfx"][base] = list(files)
-    for s in SFX2:
+    for s in table:
+        if "loop" in s:
+            lp = s["loop"]
+            x = cut(decode(src_path(raw, s["src"]), 1), s["st"], s["en"], 0, 0, trim_tail=False)
+            wav = os.path.join(OUT, "sfx", s["key"] + ".wav")
+            mp3 = os.path.join(OUT, "sfx", s["key"] + ".mp3")
+            P, seam, corr = make_engine_loop(x, wav, mp3, td, lp["len"], lp["xfade"], lp["I"])
+            manifest["sfx"][s["key"]] = [f"sfx/{s['key']}.wav"]
+            manifest.setdefault("loops", {})[s["key"]] = {
+                "wav": f"sfx/{s['key']}.wav", "mp3": f"sfx/{s['key']}.mp3", "samples": P, "sampleRate": SR,
+                "dur": P / SR, "note": "Seamless crossfaded loop: play the WAV with AudioBufferSourceNode.loop "
+                                       "(the MP3 copy has encoder padding and will gap if looped)."}
+            rows.append(s)
+            report.append(f"loop  {s['key']:18s} samples={P} ({P / SR:.3f}s) seam_ratio={seam:.2f} "
+                          f"xcorr={corr:.3f}")
+            continue
         loop = s.get("keep_tail", False)
         y = cut(decode(src_path(raw, s["src"]), 1), s["st"], s["en"], s["fi"], s["fo"], trim_tail=not loop)
         for msrc, mst, men, off, gdb in s.get("mix", []):
@@ -485,36 +569,45 @@ def _src_cell(src):
     return f"{os.path.basename(src[2])} | Kenney (kenney.nl) | [Kenney {title}]({page}) (`{z}`)"
 
 
-def sfx2_credits_md():
+def sfx2_credits_md(table=None, mark=V2_CREDITS_MARK,
+                    extra="`whistle_warden` also reuses `sfx/warden_whistle.mp3` from the v1 set.", tag="v2"):
     def exc(st, en):
         return "whole" if (st == 0 and en is None) else f"{st:g}s-{'end' if en is None else f'{en:g}s'}"
-    L = [V2_CREDITS_MARK, "",
+    table = SFX2 if table is None else table
+    L = [mark, "",
          f"All CC0 1.0 ({CC0[1]}). Sources: freesound.org (licence checked on each sound's page) and "
          "Kenney's audio packs (www.kenney.nl, mirrored by Kenney on OpenGameArt). Nothing here is synthesised: "
-         "every file is a trimmed / layered / loudness-matched recording or Kenney sample. "
-         "`whistle_warden` also reuses `sfx/warden_whistle.mp3` from the v1 set.", "",
+         "every file is a trimmed / layered / loudness-matched recording or Kenney sample. " + extra, "",
          "| File | Original | Author | Source | Excerpt |", "|---|---|---|---|---|"]
     users = []
-    for s in SFX2:
-        L.append(f"| `sfx/{s['key']}.mp3` | {_src_cell(s['src'])} | {exc(s['st'], s['en'])} |")
+    for s in table:
+        f = f"`sfx/{s['key']}.wav` (+ .mp3), crossfaded loop" if "loop" in s else f"`sfx/{s['key']}.mp3`"
+        L.append(f"| {f} | {_src_cell(s['src'])} | {exc(s['st'], s['en'])} |")
         for msrc, mst, men, off, _ in s.get("mix", []):
             L.append(f"| ... layered at +{off:g}s | {_src_cell(msrc)} | {exc(mst, men)} |")
         for src in [s["src"]] + [m[0] for m in s.get("mix", [])]:
             u = src[2] if src[0] == "fs" else "Kenney"
             if u not in users:
                 users.append(u)
-    L += ["", "Courtesy credit line (optional, CC0): v2 sound effects by Kenney (www.kenney.nl) and freesound.org "
-          "users " + ", ".join(u for u in users if u != "Kenney") + ".", ""]
+    L += ["", f"Courtesy credit line (optional, CC0): {tag} sound effects by Kenney (www.kenney.nl) and "
+          "freesound.org users " + ", ".join(u for u in users if u != "Kenney") + ".", ""]
     return "\n".join(L)
 
 
+def sfx3_credits_md():
+    return sfx2_credits_md(SFX3, V3_CREDITS_MARK, "`siren` is a crossfaded seamless loop (WAV, plus an MP3 copy).",
+                           "v3")
+
+
 def write_credits_v2():
+    """(Re)write the generated v2 + v3 SFX sections at the end of CREDITS.md (everything from the v2 mark on)."""
     p = os.path.join(OUT, "CREDITS.md")
     t = open(p).read()
-    if V2_CREDITS_MARK in t:
-        t = t[:t.index(V2_CREDITS_MARK)]
+    for mark in (V2_CREDITS_MARK, V3_CREDITS_MARK):
+        if mark in t:
+            t = t[:t.index(mark)]
     with open(p, "w") as f:
-        f.write(t.rstrip("\n") + "\n\n" + sfx2_credits_md())
+        f.write(t.rstrip("\n") + "\n\n" + sfx2_credits_md() + "\n" + sfx3_credits_md())
 
 
 V2_CREDIT_LINE = "Sound effects (v2): Kenney (www.kenney.nl) and freesound.org contributors (CC0) - see CREDITS.md"
@@ -524,6 +617,37 @@ V2_NOTE = ("v2 keys (coin, pickup, item_ready, espresso_boost, clamp, car_alarm,
            "car_alarm_1 is exactly 4 pulses (4 x 0.502 s, the seam falls in a gap) and car_alarm_2 is 5 x 0.401 s "
            "of a continuous pulse tone; both can be looped with AudioBufferSourceNode.loop. "
            "whistle_warden reuses the v1 warden_whistle.mp3 plus a shorter referee blast.")
+
+
+V3_CREDIT_LINE = ("Sound effects (v3 events): Kenney (www.kenney.nl) and freesound.org contributors (CC0) "
+                  "- see CREDITS.md")
+V3_NOTE = ("v3 random-event keys (ev_good, ev_bad, dog_bark, duck_quack, reverse_beep, boing, camera_flash, siren, "
+           "bells, magnet, phone_ping, traffic_light) use the same loudness rules. ev_good/ev_bad are short rising / "
+           "falling jingle stings for the event card. reverse_beep is exactly 3 beeps (3 x 0.998 s, seam in the "
+           "gap) and traffic_light 4 beeps (4 x 0.259 s); both can be looped with AudioBufferSourceNode.loop. "
+           "sfx.siren points at a seamless crossfaded WAV loop (see loops.siren): audio.sfx() returns the source "
+           "node, so set .loop = true on it and stop() it when the ambulance has gone. phone_ping is a generic "
+           "buzz + ping, deliberately not the WhatsApp tone.")
+
+
+def sfx3_only(raw, download_missing):
+    """Rebuild only the v3 (random event) SFX and merge them into the existing audio.json / CREDITS.md."""
+    if download_missing:
+        download_sfx2(raw, SFX3)
+    p = os.path.join(OUT, "audio.json")
+    man = json.load(open(p))
+    keys = {re.sub(r"_\d+$", "", s["key"]) for s in SFX3}
+    man["sfx"] = {k: v for k, v in man["sfx"].items() if k not in keys}
+    report = []
+    with tempfile.TemporaryDirectory() as td:
+        build_sfx2(raw, man, td, report, SFX3, {})
+    if V3_CREDIT_LINE not in man["credits"]:
+        man["credits"].append(V3_CREDIT_LINE)
+    man.setdefault("notes", {})["sfx_v3"] = V3_NOTE
+    with open(p, "w") as f:
+        json.dump(man, f, indent=1)
+    write_credits_v2()
+    print("\n".join(report))
 
 
 def sfx2_only(raw, download_missing):
@@ -566,9 +690,13 @@ def main():
     ap.add_argument("--download", action="store_true", help="fetch missing raw files")
     ap.add_argument("--sfx2-only", action="store_true",
                     help="only (re)build the v2 SFX and merge them into the existing audio.json / CREDITS.md")
+    ap.add_argument("--sfx3-only", action="store_true",
+                    help="only (re)build the v3 (random event) SFX and merge them into audio.json / CREDITS.md")
     args = ap.parse_args()
     if args.sfx2_only:
         return sfx2_only(args.raw, args.download)
+    if args.sfx3_only:
+        return sfx3_only(args.raw, args.download)
     rawm = os.path.join(args.raw, "music"); raws = os.path.join(args.raw, "sfx")
     os.makedirs(os.path.join(OUT, "music"), exist_ok=True)
     os.makedirs(os.path.join(OUT, "sfx"), exist_ok=True)
@@ -581,6 +709,7 @@ def main():
         download(FS_PREVIEW.format(LOSE["preview"]), os.path.join(raws, f"{LOSE['fsid']}.ogg"))
         download(FS_PREVIEW.format(ENGINE["preview"]), os.path.join(raws, f"{ENGINE['fsid']}.ogg"))
         download_sfx2(args.raw)
+        download_sfx2(args.raw, SFX3)
 
     manifest = {"music": {"round": []}, "sfx": {}, "loops": {}, "credits": []}
     credits = {"music": [], "sfx": []}
@@ -640,9 +769,11 @@ def main():
         credits["sfx"].append(("engine_loop", E["fsid"], E["user"], E["title"], 0, None))
         report.append(f"loop  engine_loop samples={P} ({P/SR:.3f}s) seam_ratio={seam:.2f} xcorr={corr:.3f}")
         build_sfx2(args.raw, manifest, td, report)
+        build_sfx2(args.raw, manifest, td, report, SFX3, {})
 
     manifest["credits"].append("Sound effects: freesound.org contributors (CC0) - see CREDITS.md")
     manifest["credits"].append(V2_CREDIT_LINE)
+    manifest["credits"].append(V3_CREDIT_LINE)
     manifest["notes"] = {
         "music": "Loudness-normalised to -18 LUFS integrated, true peak <= -1.5 dBTP, MP3 128k stereo 44.1k. "
                  "Round tracks start on the music (no intro silence); startMax leaves >= 40 s before the end/fade.",
@@ -651,6 +782,7 @@ def main():
                "of encoder delay at the start of each file.",
         "lose": "music.lose is a short sad-trombone stinger (CC0); sfx.eliminated are shorter comedic fails.",
         "sfx_v2": V2_NOTE,
+        "sfx_v3": V3_NOTE,
     }
     with open(os.path.join(OUT, "audio.json"), "w") as f:
         json.dump(manifest, f, indent=1)

@@ -702,6 +702,252 @@
     "speaker": "Traffic Tracy",
     "voice": "bf_emma"
    }
+  ],
+  "ev_dog": [
+   {
+    "file": "ev_dog_1.mp3",
+    "text": "Cockapoo crossing! Gilet, phone, no rush. Wait!",
+    "dur": 3.27
+   },
+   {
+    "file": "ev_dog_2.mp3",
+    "text": "Brake! Cockapoo off to Clarence Park! Just wait!",
+    "dur": 2.98
+   }
+  ],
+  "ev_ducks": [
+   {
+    "file": "ev_ducks_1.mp3",
+    "text": "Verulamium ducks! Honk your horn to shoo 'em!",
+    "dur": 2.93
+   },
+   {
+    "file": "ev_ducks_2.mp3",
+    "text": "Duck crossing! Mum and four kids! Give 'em a honk!",
+    "dur": 3.08
+   }
+  ],
+  "ev_binday": [
+   {
+    "file": "ev_binday_1.mp3",
+    "text": "Tracy here! A bin lorry is blocking the street! Go round!",
+    "dur": 2.95,
+    "speaker": "Traffic Tracy",
+    "voice": "bf_emma"
+   },
+   {
+    "file": "ev_binday_2.mp3",
+    "text": "It's bin day! The lorry's blocking the road. Go round!",
+    "dur": 3.34
+   }
+  ],
+  "ev_pothole": [
+   {
+    "file": "ev_pothole_1.mp3",
+    "text": "Massive pothole! Hatfield Road's finest! Steer round it!",
+    "dur": 3.6
+   },
+   {
+    "file": "ev_pothole_2.mp3",
+    "text": "Huge pothole! You could lose a Thameslink train in there!",
+    "dur": 3.29
+   }
+  ],
+  "ev_roadworks": [
+   {
+    "file": "ev_roadworks_1.mp3",
+    "text": "Tracy here! Affinity Water roadworks! Stop at the red!",
+    "dur": 3.03,
+    "speaker": "Traffic Tracy",
+    "voice": "bf_emma"
+   },
+   {
+    "file": "ev_roadworks_2.mp3",
+    "text": "Temporary lights! Run the red and it's a fine!",
+    "dur": 2.8
+   }
+  ],
+  "ev_schoolrun": [
+   {
+    "file": "ev_schoolrun_1.mp3",
+    "text": "School run! Range Rovers, no indicators! Keep clear!",
+    "dur": 3.55
+   },
+   {
+    "file": "ev_schoolrun_2.mp3",
+    "text": "St Albans School's out! Range Rovers! Mind out!",
+    "dur": 3.29
+   }
+  ],
+  "ev_speedcam": [
+   {
+    "file": "ev_speedcam_1.mp3",
+    "text": "Speed camera! It's twenty in St Albans. Slow down!",
+    "dur": 3.55
+   },
+   {
+    "file": "ev_speedcam_2.mp3",
+    "text": "Camera van! Twenty miles an hour, or say cheese!",
+    "dur": 3.19
+   }
+  ],
+  "ev_fog": [
+   {
+    "file": "ev_fog_1.mp3",
+    "text": "Tracy here! Fog rolling off Verulamium lake! Can't see a thing!",
+    "dur": 3.27,
+    "speaker": "Traffic Tracy",
+    "voice": "bf_emma"
+   },
+   {
+    "file": "ev_fog_2.mp3",
+    "text": "Fog off the lake! Can't even see the Cathedral!",
+    "dur": 2.69
+   }
+  ],
+  "ev_whatsapp": [
+   {
+    "file": "ev_whatsapp_1.mp3",
+    "text": "Uh oh! You're on the neighbourhood WhatsApp! They want revenge!",
+    "dur": 3.19
+   },
+   {
+    "file": "ev_whatsapp_2.mp3",
+    "text": "You're on the Fleetville WhatsApp! Rivals want revenge!",
+    "dur": 3.08
+   }
+  ],
+  "ev_suspended": [
+   {
+    "file": "ev_suspended_1.mp3",
+    "text": "Parking bay suspended! Find the new space!",
+    "dur": 2.74
+   },
+   {
+    "file": "ev_suspended_2.mp3",
+    "text": "Suspended by the council! A new space has opened up!",
+    "dur": 3.29
+   }
+  ],
+  "ev_campervan": [
+   {
+    "file": "ev_campervan_1.mp3",
+    "text": "Camper van's moved! First time since 2019!",
+    "dur": 3.4
+   },
+   {
+    "file": "ev_campervan_2.mp3",
+    "text": "Miracle! The camper van's moved! Find the gold star!",
+    "dur": 3.29
+   }
+  ],
+  "ev_detector": [
+   {
+    "file": "ev_detector_1.mp3",
+    "text": "Metal detectorist! Coins fly to you like a Roman hoard!",
+    "dur": 3.45
+   },
+   {
+    "file": "ev_detector_2.mp3",
+    "text": "You've borrowed a metal detector! Hoover up those coins!",
+    "dur": 3.32
+   }
+  ],
+  "ev_coffee": [
+   {
+    "file": "ev_coffee_1.mp3",
+    "text": "Free espresso from Catherine Street! Boost incoming!",
+    "dur": 3.32
+   },
+   {
+    "file": "ev_coffee_2.mp3",
+    "text": "Free double espresso! And it didn't even cost six quid!",
+    "dur": 3.37
+   }
+  ],
+  "ev_permit": [
+   {
+    "file": "ev_permit_1.mp3",
+    "text": "Residents' permit! You're untouchable! Go on, barge 'em!",
+    "dur": 3.5
+   },
+   {
+    "file": "ev_permit_2.mp3",
+    "text": "Parking permit! You're untouchable! Very Harpenden!",
+    "dur": 3.06
+   }
+  ],
+  "ev_bluelights": [
+   {
+    "file": "ev_bluelights_1.mp3",
+    "text": "Blue lights! Everyone pull over! Except you, apparently!",
+    "dur": 3.6
+   },
+   {
+    "file": "ev_bluelights_2.mp3",
+    "text": "Ambulance! The rivals have pulled over! Go, go, go!",
+    "dur": 3.16
+   }
+  ],
+  "ev_ocado": [
+   {
+    "file": "ev_ocado_1.mp3",
+    "text": "Ocado's arrived! The leader's rushed home for the hummus!",
+    "dur": 3.27
+   },
+   {
+    "file": "ev_ocado_2.mp3",
+    "text": "Ocado's here! One rival's stuck on the doorstep!",
+    "dur": 2.9
+   }
+  ],
+  "ev_bells": [
+   {
+    "file": "ev_bells_1.mp3",
+    "text": "Cathedral bells! The rivals can't hear themselves think!",
+    "dur": 3.27
+   },
+   {
+    "file": "ev_bells_2.mp3",
+    "text": "Bell practice at the Abbey! Rivals all over the place!",
+    "dur": 3.24
+   }
+  ],
+  "ev_market": [
+   {
+    "file": "ev_market_1.mp3",
+    "text": "It's Charter Market day! Coins are worth double!",
+    "dur": 2.93
+   },
+   {
+    "file": "ev_market_2.mp3",
+    "text": "Market day! Double coins! Two for a fiver!",
+    "dur": 2.8
+   }
+  ],
+  "ev_satnav": [
+   {
+    "file": "ev_satnav_1.mp3",
+    "text": "Sat-nav to the rescue! Follow the line to a space!",
+    "dur": 3.19
+   },
+   {
+    "file": "ev_satnav_2.mp3",
+    "text": "Recalculating! Fast route to a space! Follow it!",
+    "dur": 3.16
+   }
+  ],
+  "ev_evri": [
+   {
+    "file": "ev_evri_1.mp3",
+    "text": "Evri's been! Parcels all over the road! Help yourself!",
+    "dur": 3.34
+   },
+   {
+    "file": "ev_evri_2.mp3",
+    "text": "Evri's chucked parcels everywhere! Grab 'em!",
+    "dur": 2.82
+   }
   ]
  }
 }

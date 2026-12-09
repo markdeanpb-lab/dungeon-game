@@ -295,6 +295,96 @@ LINES = {
         L("Daily bonus! Free money! Like finding a pound coin in your trolley!"),
         L("Morning! Your bonus is in, and Hatfield Road is jammed. Again!", tracy=True),
     ],
+
+    # ---- v3: random events (key ev_<id>, 2 variants each) ---------------------------------------
+    # Each line says what is happening AND what to do about it, so the player learns the event.
+    # Bad for the player
+    'ev_dog': [
+        L("Cockapoo crossing! Gilet, phone, no rush. Wait!"),
+        L("Brake! Cockapoo off to Clarence Park! Just wait!"),
+    ],
+    'ev_ducks': [
+        L("Verulamium ducks! Honk your horn to shoo 'em!", "Verulamium ducks! Honk your horn to shoo them!"),
+        L("Duck crossing! Mum and four kids! Give 'em a honk!", "Duck crossing! Mum and four kids! Give them a honk!"),
+    ],
+    'ev_binday': [
+        L("Tracy here! A bin lorry is blocking the street! Go round!", tracy=True),
+        L("It's bin day! The lorry's blocking the road. Go round!"),
+    ],
+    'ev_pothole': [
+        L("Massive pothole! Hatfield Road's finest! Steer round it!"),
+        L("Huge pothole! You could lose a Thameslink train in there!"),
+    ],
+    'ev_roadworks': [
+        L("Tracy here! Affinity Water roadworks! Stop at the red!", tracy=True),
+        L("Temporary lights! Run the red and it's a fine!"),
+    ],
+    'ev_schoolrun': [
+        L("School run! Range Rovers, no indicators! Keep clear!"),
+        L("St Albans School's out! Range Rovers! Mind out!"),
+    ],
+    'ev_speedcam': [
+        L("Speed camera! It's twenty in St Albans. Slow down!"),
+        L("Camera van! Twenty miles an hour, or say cheese!"),
+    ],
+    'ev_fog': [
+        L("Tracy here! Fog rolling off Verulamium lake! Can't see a thing!", tracy=True),
+        L("Fog off the lake! Can't even see the Cathedral!"),
+    ],
+    'ev_whatsapp': [
+        L("Uh oh! You're on the neighbourhood WhatsApp! They want revenge!"),
+        L("You're on the Fleetville WhatsApp! Rivals want revenge!"),
+    ],
+    'ev_suspended': [
+        L("Parking bay suspended! Find the new space!"),
+        L("Suspended by the council! A new space has opened up!"),
+    ],
+    # Good for the player
+    'ev_campervan': [
+        L("Camper van's moved! First time since 2019!",
+          "Camper van's moved! First time since twenty nineteen!"),
+        L("Miracle! The camper van's moved! Find the gold star!"),
+    ],
+    'ev_detector': [
+        L("Metal detectorist! Coins fly to you like a Roman hoard!"),
+        L("You've borrowed a metal detector! Hoover up those coins!"),
+    ],
+    'ev_coffee': [
+        L("Free espresso from Catherine Street! Boost incoming!"),
+        L("Free double espresso! And it didn't even cost six quid!"),
+    ],
+    'ev_permit': [
+        L("Residents' permit! You're untouchable! Go on, barge 'em!",
+          "Residents' permit! You're untouchable! Go on, barge them!"),
+        L("Parking permit! You're untouchable! Very Harpenden!",
+          "Parking permit! You're untouchable! Very [Harpenden](/hˈɑːpəndən/)!"),
+    ],
+    'ev_bluelights': [
+        L("Blue lights! Everyone pull over! Except you, apparently!"),
+        L("Ambulance! The rivals have pulled over! Go, go, go!"),
+    ],
+    'ev_ocado': [
+        L("Ocado's arrived! The leader's rushed home for the hummus!",
+          "[Ocado's](/QkˈɑːdQz/) arrived! The leader's rushed home for the [hummus](/hˈʊməs/)!"),
+        L("Ocado's here! One rival's stuck on the doorstep!",
+          "[Ocado's](/QkˈɑːdQz/) here! One rival's stuck on the doorstep!"),
+    ],
+    'ev_bells': [
+        L("Cathedral bells! The rivals can't hear themselves think!"),
+        L("Bell practice at the Abbey! Rivals all over the place!"),
+    ],
+    'ev_market': [
+        L("It's Charter Market day! Coins are worth double!"),
+        L("Market day! Double coins! Two for a fiver!"),
+    ],
+    'ev_satnav': [
+        L("Sat-nav to the rescue! Follow the line to a space!"),
+        L("Recalculating! Fast route to a space! Follow it!"),
+    ],
+    'ev_evri': [
+        L("Evri's been! Parcels all over the road! Help yourself!"),
+        L("Evri's chucked parcels everywhere! Grab 'em!", "Evri's chucked parcels everywhere! Grab them!"),
+    ],
 }
 
 
@@ -399,7 +489,13 @@ NUM_FIX = [(r'\b97\.4\b', 'ninety seven point four'), (r'\b7:42\b', 'seven forty
            (r'\b120\b', 'a hundred and twenty'), (r'\b10\b', 'ten'), (r'\b8\b', 'eight'),
            (r'\bst\.? albans\b', 'saint albans'), (r'\bcurbside\b', 'kerbside'), (r'\bcurb\b', 'kerb'),
            (r'\bdj\b', 'd j'), (r'\bfm\b', 'f m'), (r'\bsuv\b', 's u v'), (r'\b0\.0\b', 'zero point zero'),
-           (r'\b4x4\b', 'four by four'), (r'\b15\b', 'fifteen'), (r'\b20\b', 'twenty'), (r'\b27\b', 'twenty seven'),
+           (r'\b4x4\b', 'four by four'), (r'\b3[:.]?15\b', 'three fifteen'),
+           (r"(?<![a-z])'em\b", 'them'), (r'\btracey\b', 'tracy'),
+           (r'\b2019\b', 'twenty nineteen'), (r'\bsat[- ]nav\b', 'satnav'), (r'\bhumus\b', 'hummus'),
+           # "Evri" (the courier) is pronounced exactly like "every"; Whisper can only spell it the common way
+           (r"\bevery's\b", "evri's"), (r'\bharp-enden\b', 'harpenden'),
+           (r'\bcampervan', 'camper van'),
+           (r'\b15\b', 'fifteen'), (r'\b20\b', 'twenty'), (r'\b27\b', 'twenty seven'),
            (r'\b3\b', 'three'), (r'\b2\b', 'two'), (r'\b1\b', 'one'), (r'\b90%', 'ninety percent'),
            (r'\b90\b', 'ninety'), (r'\b5\b', 'five'), (r'\bok\b', 'okay'), (r'\bbye-bye\b', 'bye bye')]
 
@@ -409,6 +505,8 @@ def norm(s):
     for a, b in NUM_FIX:
         s = re.sub(a, b, s)
     s = re.sub(r"[^a-z0-9' ]+", ' ', s.replace('-', ' '))
+    s = re.sub(r"'s\b", 's', s)  # possessive vs plural ("lorry's" / "lorries") is inaudible
+    s = re.sub(r"ies\b", 'ys', s)
     return [w.strip("'") for w in s.split() if w.strip("'")]
 
 

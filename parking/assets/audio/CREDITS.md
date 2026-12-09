@@ -152,3 +152,33 @@ All CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Sources: frees
 | `sfx/fast_forward_2.mp3` | Tape Rewind #1 | Hajisounds | [freesound #679970](https://freesound.org/s/679970/) | 0s-1.9s |
 
 Courtesy credit line (optional, CC0): v2 sound effects by Kenney (www.kenney.nl) and freesound.org users LilMati, GameAudio, Breviceps, benkenart, Nomadyag, michael_grinnell, soundingoffagain, qubodup, blindmanonacid, unfa, kyles, hermengarde, Qvantor, monotraum, Heigh-hoo, Mr._Fritz_, MLaudio, hz37, Zott820, Rosa-Orenes256, LuKaiX, Hajisounds.
+
+## Sound effects added in v3 (random events)
+
+All CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Sources: freesound.org (licence checked on each sound's page) and Kenney's audio packs (www.kenney.nl, mirrored by Kenney on OpenGameArt). Nothing here is synthesised: every file is a trimmed / layered / loudness-matched recording or Kenney sample. `siren` is a crossfaded seamless loop (WAV, plus an MP3 copy).
+
+| File | Original | Author | Source | Excerpt |
+|---|---|---|---|---|
+| `sfx/ev_good_1.mp3` | jingles_SAX02.ogg | Kenney (kenney.nl) | [Kenney Music Jingles](https://opengameart.org/content/85-short-music-jingles) (`jingleSounds_Kenney.zip`) | whole |
+| `sfx/ev_good_2.mp3` | jingles_PIZZA02.ogg | Kenney (kenney.nl) | [Kenney Music Jingles](https://opengameart.org/content/85-short-music-jingles) (`jingleSounds_Kenney.zip`) | whole |
+| `sfx/ev_bad_1.mp3` | jingles_SAX01.ogg | Kenney (kenney.nl) | [Kenney Music Jingles](https://opengameart.org/content/85-short-music-jingles) (`jingleSounds_Kenney.zip`) | whole |
+| `sfx/ev_bad_2.mp3` | jingles_PIZZA14.ogg | Kenney (kenney.nl) | [Kenney Music Jingles](https://opengameart.org/content/85-short-music-jingles) (`jingleSounds_Kenney.zip`) | whole |
+| `sfx/dog_bark_1.mp3` | LBS_FX DOG Small Alert Bark001.wav | LittleBigSounds | [freesound #163459](https://freesound.org/s/163459/) | 0.1s-1.45s |
+| `sfx/dog_bark_2.mp3` | Small dog bark | giddster | [freesound #484297](https://freesound.org/s/484297/) | 0.6s-1.6s |
+| `sfx/duck_quack_1.mp3` | Ducks | D4XX | [freesound #607226](https://freesound.org/s/607226/) | 0s-1.98s |
+| `sfx/duck_quack_2.mp3` | Cartoon - Duck Quack | Breviceps | [freesound #445960](https://freesound.org/s/445960/) | whole |
+| `sfx/reverse_beep.mp3` | Truck Reversing Beeps | Qvantor | [freesound #882933](https://freesound.org/s/882933/) | 0.75s-3.7463s |
+| `sfx/boing_1.mp3` | cartoon-sound-single-boing | sdroliasnick | [freesound #731262](https://freesound.org/s/731262/) | 0s-1.4s |
+| `sfx/boing_2.mp3` | Boing 2 | magnuswaker | [freesound #540790](https://freesound.org/s/540790/) | whole |
+| `sfx/camera_flash_1.mp3` | Camera shutter and flash combined | montclairguy | [freesound #353044](https://freesound.org/s/353044/) | 0.8s-2.3s |
+| `sfx/camera_flash_2.mp3` | 350d shutter.wav | xef6 | [freesound #61059](https://freesound.org/s/61059/) | whole |
+| `sfx/siren.wav` (+ .mp3), crossfaded loop | Ambulance siren | sofialomba | [freesound #469412](https://freesound.org/s/469412/) | 1s-3.4s |
+| `sfx/bells.mp3` | bec bells pealing cropped.wav | HMTSCCSound | [freesound #554653](https://freesound.org/s/554653/) | 0.2s-3.6s |
+| `sfx/magnet_1.mp3` | forceField_001.ogg | Kenney (kenney.nl) | [Kenney Sci-Fi Sounds](https://opengameart.org/content/sci-fi-sounds) (`sci-fi_sounds.zip`) | whole |
+| `sfx/magnet_2.mp3` | forceField_003.ogg | Kenney (kenney.nl) | [Kenney Sci-Fi Sounds](https://opengameart.org/content/sci-fi-sounds) (`sci-fi_sounds.zip`) | whole |
+| `sfx/phone_ping_1.mp3` | phone short buzz | richwise | [freesound #476836](https://freesound.org/s/476836/) | whole |
+| ... layered at +0.15s | Message Notification 4 | AnthonyRox | [freesound #740423](https://freesound.org/s/740423/) | whole |
+| `sfx/phone_ping_2.mp3` | Chime Notification | Jofae | [freesound #380482](https://freesound.org/s/380482/) | whole |
+| `sfx/traffic_light.mp3` | Traffic Light Beep.wav | mincedbeats | [freesound #593968](https://freesound.org/s/593968/) | 0.2s-1.2378s |
+
+Courtesy credit line (optional, CC0): v3 sound effects by Kenney (www.kenney.nl) and freesound.org users LittleBigSounds, giddster, D4XX, Breviceps, Qvantor, sdroliasnick, magnuswaker, montclairguy, xef6, sofialomba, HMTSCCSound, richwise, AnthonyRox, Jofae, mincedbeats.
