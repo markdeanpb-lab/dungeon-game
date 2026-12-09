@@ -136,6 +136,72 @@
   ],
   "engine_loop": [
    "sfx/engine_loop.wav"
+  ],
+  "whistle_warden": [
+   "sfx/warden_whistle.mp3",
+   "sfx/whistle_warden_2.mp3"
+  ],
+  "coin": [
+   "sfx/coin_1.mp3",
+   "sfx/coin_2.mp3"
+  ],
+  "pickup": [
+   "sfx/pickup_1.mp3",
+   "sfx/pickup_2.mp3"
+  ],
+  "item_ready": [
+   "sfx/item_ready.mp3"
+  ],
+  "espresso_boost": [
+   "sfx/espresso_boost_1.mp3",
+   "sfx/espresso_boost_2.mp3"
+  ],
+  "clamp": [
+   "sfx/clamp_1.mp3",
+   "sfx/clamp_2.mp3"
+  ],
+  "car_alarm": [
+   "sfx/car_alarm_1.mp3",
+   "sfx/car_alarm_2.mp3"
+  ],
+  "cone_hit": [
+   "sfx/cone_hit_1.mp3",
+   "sfx/cone_hit_2.mp3",
+   "sfx/cone_hit_3.mp3"
+  ],
+  "spin_out": [
+   "sfx/spin_out_1.mp3",
+   "sfx/spin_out_2.mp3"
+  ],
+  "snap_park": [
+   "sfx/snap_park_1.mp3",
+   "sfx/snap_park_2.mp3"
+  ],
+  "style_bonus": [
+   "sfx/style_bonus_1.mp3",
+   "sfx/style_bonus_2.mp3"
+  ],
+  "combo_up": [
+   "sfx/combo_up_1.mp3",
+   "sfx/combo_up_2.mp3"
+  ],
+  "level_up": [
+   "sfx/level_up_1.mp3",
+   "sfx/level_up_2.mp3"
+  ],
+  "unlock": [
+   "sfx/unlock.mp3"
+  ],
+  "cash_register": [
+   "sfx/cash_register.mp3"
+  ],
+  "ui_buy": [
+   "sfx/ui_buy_1.mp3",
+   "sfx/ui_buy_2.mp3"
+  ],
+  "fast_forward": [
+   "sfx/fast_forward_1.mp3",
+   "sfx/fast_forward_2.mp3"
   ]
  },
  "loops": {
@@ -159,11 +225,13 @@
   "\"Scheming Weasel (faster version)\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
   "\"Local Forecast - Elevator\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
   "\"Fanfare for Space\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/",
-  "Sound effects: freesound.org contributors (CC0) - see CREDITS.md"
+  "Sound effects: freesound.org contributors (CC0) - see CREDITS.md",
+  "Sound effects (v2): Kenney (www.kenney.nl) and freesound.org contributors (CC0) - see CREDITS.md"
  ],
  "notes": {
   "music": "Loudness-normalised to -18 LUFS integrated, true peak <= -1.5 dBTP, MP3 128k stereo 44.1k. Round tracks start on the music (no intro silence); startMax leaves >= 40 s before the end/fade.",
   "sfx": "MP3 112k mono 44.1k; max momentary loudness (as played) ~ -10..-14 LUFS for main one-shots, -16..-18 whooshes, UI clicks quieter; sample peak <= -1.2 dBFS. MP3 decoders may add ~25 ms of encoder delay at the start of each file.",
-  "lose": "music.lose is a short sad-trombone stinger (CC0); sfx.eliminated are shorter comedic fails."
+  "lose": "music.lose is a short sad-trombone stinger (CC0); sfx.eliminated are shorter comedic fails.",
+  "sfx_v2": "v2 keys (coin, pickup, item_ready, espresso_boost, clamp, car_alarm, cone_hit, spin_out, snap_park, style_bonus, combo_up, level_up, unlock, cash_register, ui_buy, whistle_warden, fast_forward) use the same loudness rules. coin/combo_up are short and dry, so pitch-shifting via playbackRate works well. car_alarm_1 is exactly 4 pulses (4 x 0.502 s, the seam falls in a gap) and car_alarm_2 is 5 x 0.401 s of a continuous pulse tone; both can be looped with AudioBufferSourceNode.loop. whistle_warden reuses the v1 warden_whistle.mp3 plus a shorter referee blast."
  }
 }

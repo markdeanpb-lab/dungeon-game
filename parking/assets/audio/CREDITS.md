@@ -110,3 +110,45 @@ Licence: Creative Commons 0 1.0 Universal (CC0 1.0) - Public Domain Dedication -
 | `sfx/engine_loop.wav` (+ .mp3) | T4-19TD-2000-Engine-Loop.wav | grauxonen | [freesound #679693](https://freesound.org/s/679693/) | loop built from start |
 
 Courtesy credit line (optional, CC0): Sound effects from freesound.org by musicvision31, ludvique, DeVern, boedie, csnmedia, inplay, RutgerMuller, audible-edge, PauliusI, LPA134, dslrguide, 5ro4, Rob_Marion, v0idation, TaranP, Christopherderp, benzix2, ElevatorFan2020, Musik-Fan, Nox_Sound, florianreichelt, BennettFilmTeacher, strexet, usernamemoe, SpliceSound, grauxonen, kirbydx.
+
+## Sound effects added in v2
+
+All CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Sources: freesound.org (licence checked on each sound's page) and Kenney's audio packs (www.kenney.nl, mirrored by Kenney on OpenGameArt). Nothing here is synthesised: every file is a trimmed / layered / loudness-matched recording or Kenney sample. `whistle_warden` also reuses `sfx/warden_whistle.mp3` from the v1 set.
+
+| File | Original | Author | Source | Excerpt |
+|---|---|---|---|---|
+| `sfx/coin_1.mp3` | Retro, Coin 01.wav | LilMati | [freesound #402067](https://freesound.org/s/402067/) | whole |
+| `sfx/coin_2.mp3` | Retro, Coin 02.wav | LilMati | [freesound #402288](https://freesound.org/s/402288/) | whole |
+| `sfx/pickup_1.mp3` | Spacey 1up/Power up | GameAudio | [freesound #220173](https://freesound.org/s/220173/) | whole |
+| `sfx/pickup_2.mp3` | powerUp3.mp3 | Kenney (kenney.nl) | [Kenney Digital Audio](https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc) (`Digital_SFX_Set.zip`) | whole |
+| `sfx/item_ready.mp3` | confirmation_002.ogg | Kenney (kenney.nl) | [Kenney Interface Sounds](https://opengameart.org/content/interface-sounds) (`kenney_interfaceSounds.zip`) | whole |
+| `sfx/espresso_boost_1.mp3` | Cartoon - Slurp! | Breviceps | [freesound #445974](https://freesound.org/s/445974/) | whole |
+| `sfx/espresso_boost_2.mp3` | coffee slurp 5 | benkenart | [freesound #568043](https://freesound.org/s/568043/) | 0.1s-1.3s |
+| `sfx/clamp_1.mp3` | ratchet.wav | Nomadyag | [freesound #193058](https://freesound.org/s/193058/) | 0.03s-0.42s |
+| ... layered at +0.3s | Metallic clunk.wav | michael_grinnell | [freesound #512475](https://freesound.org/s/512475/) | 0s-0.95s |
+| `sfx/clamp_2.mp3` | Metallic clunk.wav | michael_grinnell | [freesound #512475](https://freesound.org/s/512475/) | 0s-0.95s |
+| `sfx/car_alarm_1.mp3` | caralarm.wav | soundingoffagain | [freesound #150981](https://freesound.org/s/150981/) | 4.078s-6.086s |
+| `sfx/car_alarm_2.mp3` | Car Alarm.flac | qubodup | [freesound #185474](https://freesound.org/s/185474/) | 1.606s-3.61s |
+| `sfx/cone_hit_1.mp3` | fotballPlast.wav | blindmanonacid | [freesound #117111](https://freesound.org/s/117111/) | 0s-0.5s |
+| `sfx/cone_hit_2.mp3` | Barrel Bangs | unfa | [freesound #212463](https://freesound.org/s/212463/) | 0.42s-0.95s |
+| `sfx/cone_hit_3.mp3` | bucket plastic down on hard surface thud | kyles | [freesound #451327](https://freesound.org/s/451327/) | 0.15s-end |
+| `sfx/spin_out_1.mp3` | Cartoon spin | hermengarde | [freesound #235845](https://freesound.org/s/235845/) | 0s-1.4s |
+| `sfx/spin_out_2.mp3` | Cartoon Spin Whirl | Qvantor | [freesound #882288](https://freesound.org/s/882288/) | 0s-1.3s |
+| `sfx/snap_park_1.mp3` | car door close.wav | monotraum | [freesound #208695](https://freesound.org/s/208695/) | 0.15s-end |
+| `sfx/snap_park_2.mp3` | car_door_closed.aif | Heigh-hoo | [freesound #9876](https://freesound.org/s/9876/) | whole |
+| `sfx/style_bonus_1.mp3` | Item Sparkle | Mr._Fritz_ | [freesound #545238](https://freesound.org/s/545238/) | whole |
+| `sfx/style_bonus_2.mp3` | cartoon_wink_magic_sparkle.wav | MLaudio | [freesound #511485](https://freesound.org/s/511485/) | 0s-1s |
+| `sfx/combo_up_1.mp3` | phaserUp1.mp3 | Kenney (kenney.nl) | [Kenney Digital Audio](https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc) (`Digital_SFX_Set.zip`) | whole |
+| `sfx/combo_up_2.mp3` | highUp.mp3 | Kenney (kenney.nl) | [Kenney Digital Audio](https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc) (`Digital_SFX_Set.zip`) | whole |
+| `sfx/level_up_1.mp3` | Level Up | qubodup | [freesound #442943](https://freesound.org/s/442943/) | whole |
+| `sfx/level_up_2.mp3` | jingles_NES00.ogg | Kenney (kenney.nl) | [Kenney Music Jingles](https://opengameart.org/content/85-short-music-jingles) (`jingleSounds_Kenney.zip`) | whole |
+| `sfx/unlock.mp3` | Car Lock | hz37 | [freesound #396448](https://freesound.org/s/396448/) | whole |
+| ... layered at +0.5s | jingles_PIZZA07.ogg | Kenney (kenney.nl) | [Kenney Music Jingles](https://opengameart.org/content/85-short-music-jingles) (`jingleSounds_Kenney.zip`) | whole |
+| `sfx/cash_register.mp3` | Cash Register Purchase | Zott820 | [freesound #209578](https://freesound.org/s/209578/) | 0s-1.9s |
+| `sfx/ui_buy_1.mp3` | handleCoins.ogg | Kenney (kenney.nl) | [Kenney RPG Audio](https://opengameart.org/content/50-rpg-sound-effects) (`RPGsounds_Kenney.zip`) | whole |
+| `sfx/ui_buy_2.mp3` | chips-handle-1.ogg | Kenney (kenney.nl) | [Kenney Casino Audio](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips) (`kenney_casino-audio.zip`) | whole |
+| `sfx/whistle_warden_2.mp3` | Referee whistle sound.wav | Rosa-Orenes256 | [freesound #538422](https://freesound.org/s/538422/) | whole |
+| `sfx/fast_forward_1.mp3` | Rewind Short.wav | LuKaiX | [freesound #700527](https://freesound.org/s/700527/) | whole |
+| `sfx/fast_forward_2.mp3` | Tape Rewind #1 | Hajisounds | [freesound #679970](https://freesound.org/s/679970/) | 0s-1.9s |
+
+Courtesy credit line (optional, CC0): v2 sound effects by Kenney (www.kenney.nl) and freesound.org users LilMati, GameAudio, Breviceps, benkenart, Nomadyag, michael_grinnell, soundingoffagain, qubodup, blindmanonacid, unfa, kyles, hermengarde, Qvantor, monotraum, Heigh-hoo, Mr._Fritz_, MLaudio, hz37, Zott820, Rosa-Orenes256, LuKaiX, Hajisounds.
