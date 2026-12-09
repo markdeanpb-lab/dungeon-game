@@ -301,3 +301,8 @@
 }
 @keyframes kp-pulse{50%{transform:scale(1.06)}}
 @keyframes kp-pop{from{transform:scale(.3);opacity:0}}
+
+/* integration fix: keep the wallet pill inside the card on narrow phones */
+.res-bank-m{flex:1 1 auto;min-width:0}
+.res-wallet{flex:0 0 auto;max-width:42%}
+.res-wallet b{overflow:hidden;text-overflow:ellipsis}

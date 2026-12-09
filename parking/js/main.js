@@ -466,7 +466,7 @@ class Game {
     const fl = $('flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
     this.after(() => this.audio.say('music_stopped_big', { priority: 3 }), 200);
     $('np').textContent = '— music stopped —'; $('eq').classList.add('off'); $('onair').classList.add('off');
-    this.banner('MUSIC STOPPED!<small>PARK! PARK! PARK!</small>', 'grn long', 1.5); this.setPhase('PARK! PARK! PARK!', 'park');
+    this.banner('MUSIC STOPPED!<small>PARK! PARK! PARK!</small>', 'grn long', 1.5); this.setPhase('PARK NOW!', 'park');
     for (const b of this.bays) this.bayObjs[this.bays.indexOf(b)].cones.forEach(c => this.fx.poof(b.x, b.y, 1.2, 0xffffff, 10));
     this.toys.clearCoins(); this.combo = 0; this._lastMult = 1; $('combo').classList.add('hidden');
     this.showBays();
@@ -551,7 +551,7 @@ class Game {
       const sec = Math.max(0, Math.ceil(this.timer));
       if (sec !== this._shownT) {
         this._shownT = sec; const ps = this.player?.state;
-        $('phaseLbl').textContent = ps === 'parked' || ps === 'parking' ? `PARKED ✓ ${sec}s` : sec <= 20 ? `PARK! ${sec}s` : 'PARK! PARK! PARK!';
+        $('phaseLbl').textContent = ps === 'parked' || ps === 'parking' ? `PARKED ✓ ${sec}s` : sec <= 20 ? `PARK! ${sec}s` : 'PARK NOW!';
       }
       if (this.timer <= 0) this.resolve();
     }
@@ -1203,14 +1203,14 @@ class Game {
       H = (this.state === 'scramble' ? 40 : 34) * (portrait ? 1.3 : 1);
     }
     this.camH ??= H; this.camH += (H - this.camH) * Math.min(1, dt * (cine ? 3 : 1.5));
-    const goal = V.a.set(tx, this.camH, -ty + this.camH * .62);
+    const goal = V.a.set(tx, this.camH, -ty + this.camH * (portrait ? .45 : .62));
     this.camPos.lerp(goal, Math.min(1, dt * rate));
     // FOV kick while boosting
     const P = this.player, fovT = 42 + (P && P.state === 'drive' && P.boostT > 0 ? (P.boostMul > 1.5 ? 11 : 6) : 0);
     if (Math.abs(this.camera.fov - fovT) > .05) { this.camera.fov += (fovT - this.camera.fov) * Math.min(1, dt * (fovT > this.camera.fov ? 9 : 3)); this.camera.updateProjectionMatrix(); }
     this.camera.position.copy(this.camPos);
     if (this.shake > 0) { this.camera.position.x += (Math.random() - .5) * this.shake; this.camera.position.z += (Math.random() - .5) * this.shake; this.shake = Math.max(0, this.shake - dt * 2.5); }
-    this.camera.lookAt(this.camPos.x, 0, this.camPos.z - this.camH * .62);
+    this.camera.lookAt(this.camPos.x, 0, this.camPos.z - this.camH * (portrait ? .45 : .62));
   }
   syncVisuals(dt, t) {
     for (const c of this.cars) {
