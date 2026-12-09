@@ -39,6 +39,8 @@
 #menu .best{order:7;display:none}
 .rankchip{display:flex;align-items:center;gap:9px;min-width:0;max-width:62%;background:var(--plate);border:2px solid var(--line);border-radius:16px;padding:5px 12px 5px 6px}
 .rankchip .rk-body{flex:1;min-width:92px}
+.rankchip{cursor:pointer}
+.rankchip:active{transform:scale(.97)}
 .mtop-r{display:flex;align-items:center;gap:7px;flex:none}
 .dailychip{position:relative;display:flex;align-items:center;gap:5px;height:40px;padding:0 10px 0 7px;border-radius:999px;background:var(--plate);border:2px solid var(--line);font:400 14px/1 'Lilita One'}
 .dailychip .gift{font-size:20px}

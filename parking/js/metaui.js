@@ -20,6 +20,11 @@ export class MetaUI {
     this.shownCoins = progress.coins;
     this.setupPicker();
     $('mDaily').onclick = () => { this.click(); this.openDaily(); };
+    $('mRank').onclick = () => { // tap the rank badge: peek at the next rank
+      const r = progress.rank(); this.click(); clearTimeout(this._rankT);
+      $('mXpT').textContent = r.nextTitle ? `Next: ${r.nextTitle} at Lv ${r.nextAt}` : 'Top rank. Bow down.';
+      this._rankT = setTimeout(() => this.renderTop(), 2500);
+    };
     $('dpClaim').onclick = () => this.claimDaily();
     $('dailyPop').addEventListener('pointerdown', e => { if (e.target === $('dailyPop')) this.closeDaily(); });
     $('result').addEventListener('pointerdown', e => { if (this.resAnim && !e.target.closest('button')) this.skip = true; });
