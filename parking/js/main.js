@@ -544,7 +544,9 @@ class Game {
       }
       if (best) return [{ ...best, slot: best, taken: null }];
     }
-    const anchors = cars.slice().sort(() => Math.random() - .5).slice(0, n), out = [];
+    const anchors = cars.slice().sort(() => Math.random() - .5), out = [];
+    if (this.round === 1) { const pi = anchors.findIndex(c => c.isPlayer); if (pi > 0) anchors.unshift(anchors.splice(pi, 1)[0]); } // tutorial round: you always get a space near you
+    anchors.length = Math.min(anchors.length, n);
     for (const [lo, hi, ideal, strict] of [[SPACE_NEAR[0], SPACE_NEAR[1], SPACE_IDEAL, true], [SPACE_NEAR[0], SPACE_NEAR[1], SPACE_IDEAL, false], [10, 80, 30], [6, 160, 40], [0, 1e9, 60]]) {
       for (const a of anchors) {
         if (out.length >= n) break;
