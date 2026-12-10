@@ -1,4 +1,6 @@
-// Random events (v3): 20 bits of St Albans chaos, 10 good and 10 bad for the player, 1-2 per round.
+// Random events (v3): 20 bits of St Albans chaos, 10 good and 10 bad for the player. v4: at most ONE per round, none in
+// round 1 (the tutorial); bad ones only while the music plays (they pack up when it stops), only good ones in the scramble
+// (plus "bay suspended", which keeps a space near you).
 // Each event has an announcement card (icon / title / effect), a DJ line (`ev_<id>`), a sound, a 3D presence
 // and a minimap dot. Every prop, material and texture is built once at boot and pooled: per-frame code only
 // moves things. Hooks in main.js / cars.js are small and read flags this file sets on cars:
@@ -117,8 +119,13 @@ export class Events {
     // icon badges
     this.tex = {};
     for (const id of IDS) this.tex[id] = badgeTex(EVENTS[id].icon, EVENTS[id].good ? '#2fd27a' : '#ff4d4d');
-    this.tex.note = badgeTex('🎵', '#2fd27a'); this.tex.star = badgeTex('⭐', '#ffb000');
+    this.tex.note = badgeTex('🎵', '#2fd27a'); this.tex.star = badgeTex('⭐', '#ffb000'); this.tex.bin = badgeTex('🗑️', '#ff4d4d');
     this.starMat = new THREE.SpriteMaterial({ map: this.tex.star, depthTest: false });
+    // a wheelie bin in a space: red glow and beam with a bin badge until someone rams it out
+    this.binMat = new THREE.SpriteMaterial({ map: this.tex.bin, depthTest: false });
+    this.redGlow = new THREE.MeshBasicMaterial({ color: '#ff4d4d', opacity: .6, ...add });
+    const rb = canvasTex(4, 64, (x) => { const gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,77,77,0)'); gr.addColorStop(1, 'rgba(255,77,77,.7)'); x.fillStyle = gr; x.fillRect(0, 0, 4, 64); });
+    this.redBeam = new THREE.MeshBasicMaterial({ map: rb, side: THREE.DoubleSide, ...add });
     // pothole decal: dark crater, broken rim, cracks
     this.holeTex = canvasTex(256, 256, (x, W) => {
       const c = W / 2, pts = [];
@@ -285,6 +292,10 @@ export class Events {
     const camper = new THREE.Group(); camper.add(G.prop('van', 'cream'));
     camper.add(new THREE.Mesh(merge([P(box(1.85, .36, 2.3), '#f5f1e6', 0, 2.12, -.25), P(box(2.24, .26, 3.9), '#e0763a', 0, .95, 0), P(box(.5, .08, 2.5), '#3fb6c8', .45, 2.34, -.2), P(box(1.5, .3, .05), '#a9d6e5', 0, 1.6, -1.96)]), this.vc));
     this.camper = shadows(wrapFwd(camper)); this.camper.visible = false; S.add(this.camper);
+    // ---------- the Ocado van (green, with a big O on the roof so it reads from above)
+    const ov = new THREE.Group(); ov.add(G.prop('delivery_van', 'green'));
+    ov.add(new THREE.Mesh(merge([P(cyl(.75, .75, .06, 20), '#ffffff', 0, 2.66, -.2), P(cyl(.5, .5, .08, 20), '#4b9b3a', 0, 2.67, -.2), P(box(2.26, .4, 3.4), '#7bbf3a', 0, 1.25, -.2)]), this.vc));
+    this.ocadoVan = shadows(wrapFwd(ov)); this.ocadoVan.visible = false; S.add(this.ocadoVan);
     // ---------- coffee cup
     this.cup = new THREE.Mesh(merge([P(cyl(.62, .46, 1.25, 14), '#ffffff', 0, .62, 0), P(cyl(.64, .56, .48, 14), '#b07a45', 0, .62, 0), P(cyl(.68, .64, .16, 14), '#3a2a20', 0, 1.3, 0), P(box(.14, .1, .1), '#3a2a20', .3, 1.42, 0)]), this.vc);
     this.cup.visible = false; S.add(this.cup);
@@ -332,7 +343,7 @@ export class Events {
   // show one of everything for renderer.compile() so no shader compiles mid-game
   warm(on) {
     const list = [this.walker, this.dog, this.lead, ...this.ducks, this.lorry, ...this.binmen, ...this.bins, ...this.tlights, ...this.barriers, this.stopLine, this.affSign, this.signPost,
-      this.holes[0].m, this.camVan, this.camSign, this.camFlashS, this.amb, this.camper, this.cup, this.detector, this.magnet[0], this.halo, this.parcels[0].m, ...this.susCones, this.susSign, this.susPost, this.nav,
+      this.holes[0].m, this.camVan, this.camSign, this.camFlashS, this.amb, this.camper, this.ocadoVan, this.cup, this.detector, this.magnet[0], this.halo, this.parcels[0].m, ...this.susCones, this.susSign, this.susPost, this.nav,
       this.icons[0].s, this.rings[0].m, ...this.npcs.map(n => n.car.root), ...this.npcs.map(n => n.label)];
     for (const o of list) o.visible = on;
     if (on) {
@@ -371,14 +382,27 @@ export class Events {
     this.flashEl.classList.remove('go');
   }
   focus() { const p = this.g.player; return p && p.state === 'drive' && !this.g.watching ? p : null; }
-  planRound() {
+  planRound(allow = true) {
     const g = this.g, ml = g.musicLeft; this.plan.length = 0; this.scrPlan = -1; this.roundLive = true;
     this.parkN = 0; this.pOrder = 0; this.finesAt = g.stats?.fines || 0;
-    if (g.round === 1) { if (Math.random() < .8) this.plan.push(rand(4, Math.max(4.5, ml - 5))); return; }
-    const scr = Math.random() < .34, two = !scr && Math.random() < .35;
-    const t1 = rand(2.5, Math.max(3, Math.min(ml * .55, ml - 3))); this.plan.push(t1);
-    if (two && ml - t1 > 7) this.plan.push(rand(t1 + 4.5, ml - 2));
-    if (scr) this.scrPlan = rand(1.2, 4);
+    if (g.round === 1 || !allow || Math.random() > .78) return; // round 1 is the tutorial: no events
+    if (Math.random() < .3) this.scrPlan = rand(.5, 1.6); // a good one in the scramble...
+    else this.plan.push(rand(2.5, Math.max(3, Math.min(ml * .6, ml - 4)))); // ...or one while the music plays
+  }
+  // music has stopped: bad events pack up (fog lifts over 2 s), so the scramble is a clean race
+  preScramble() {
+    this.plan.length = 0;
+    for (let i = this.active.length - 1; i >= 0; i--) {
+      const a = this.active[i]; if (a.d.good || a.id === 'pothole') continue;
+      if (a.id === 'fog') { a.dur = Math.min(a.dur, a.t + 2.2); continue; }
+      this.end(a); this.active.splice(i, 1);
+    }
+    this.cardQ = this.cardQ.filter(a => a.d.good);
+  }
+  // can a space go here? (not under an event prop)
+  slotClear(s) {
+    for (const o of this.statics) if (Math.abs(o.x - s.x) < 5 && Math.abs(o.y - s.y) < 5) return false;
+    return true;
   }
   onScramble() {
     for (const a of this.active) if (a.id === 'campervan' && a.pending) { a.pending = false; if (!this.campApply(a)) a.done = true; }
@@ -410,9 +434,9 @@ export class Events {
     let pGood = this.mood < 0 ? .66 : this.mood > 0 ? .36 : .5;
     if ((g.combo || 0) >= 10) pGood = Math.min(pGood, .34);
     const R = g.rng || Math.random; // UI hook: seeded on the Daily Street so everyone gets the same events
-    const wantGood = R() < pGood;
+    const wantGood = phase === 's' ? R() < .85 : R() < pGood;
     for (const good of [wantGood, !wantGood]) {
-      const ids = IDS.filter(id => { const d = EVENTS[id]; return d.good === good && d.ph.includes(phase) && !this.recent.includes(id) && !this.isActive(id) && (g.round > 1 || d.gentle); });
+      const ids = IDS.filter(id => { const d = EVENTS[id]; return d.good === good && d.ph.includes(phase) && !this.recent.includes(id) && !this.isActive(id) && (g.round > 1 || d.gentle) && (phase !== 's' || good || id === 'suspended'); });
       for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
       for (const id of ids) if (this.fire(id, false)) return true;
     }
@@ -542,7 +566,9 @@ export class Events {
   // either side, so heading east/west there may be none: null (the event declines and another is picked) unless forced.
   aheadVis(c, dMin, dMax, forced, h = 2, top = .3) { // (h, top): the prop's height, and keep it below the card
     for (let d = dMax; d >= Math.min(dMin, 10); d -= 2) { const q = this.ahead(c, d); if (this.vis(q.x, q.y, h, top)) return q; }
-    return forced ? this.ahead(c, dMin) : null;
+    // nothing on screen right now (portrait only shows ~10 m either side): put it on your road just ahead, where
+    // you'll be in a second or two, rather than not firing at all
+    return this.ahead(c, Math.max(dMin, Math.min(dMax, 6 + Math.abs(c.speed) * 1.6)));
   }
   clearOfCars(x, y, r) {
     for (const c of this.g.cars) if (c.state !== 'out' && Math.abs(c.x - x) < r && Math.abs(c.y - y) < r && Math.hypot(c.x - x, c.y - y) < r) return false;
@@ -605,7 +631,7 @@ export class Events {
     const g = this.g, st = g.state;
     // scheduled events
     if (st === 'music' && this.plan.length && g.musicT >= this.plan[0] && !g.faking) { this.plan.shift(); this.pickAndFire('m'); }
-    if (st === 'scramble' && this.scrPlan >= 0 && g.scrT >= this.scrPlan) { this.scrPlan = -1; if (g.timer > 4.5) this.pickAndFire('s'); }
+    if (st === 'scramble' && this.scrPlan >= 0 && g.scrT >= this.scrPlan) { this.scrPlan = -1; if (g.timer > 4) this.pickAndFire('s'); }
     for (let i = this.active.length - 1; i >= 0; i--) {
       const a = this.active[i]; a.t += dt;
       H[a.id].tick?.call(this, a, dt);
@@ -711,10 +737,11 @@ export class Events {
     if (this.npcOn) for (const n of this.npcs) if (n.on) { const [x, y] = tp(n.car.x, n.car.y); ctx.fillStyle = '#ff4d4d'; ctx.strokeStyle = '#0b1030'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fill(); ctx.stroke(); }
     for (const b of this.g.bays || []) if (b.reservedFor && !b.taken) { const [x, y] = tp(b.x, b.y); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 9 + Math.sin(t * 8) * 2, 0, 7); ctx.stroke(); }
   }
-  decorateBay(o, bay) { // campervan: the reserved space glows gold with a star
-    const gold = !!(bay && bay.reservedFor);
-    if (o._gold === gold) return; o._gold = gold;
-    const g = this.g; o.glow.material = gold ? this.goldGlow : g.bayGlowMat; o.beam.material = gold ? this.goldBeam : g.beamMat; o.p.material = gold ? this.starMat : g.pMat;
+  decorateBay(o, bay) { // campervan: the reserved space glows gold with a star. A bin in the bay: red with a bin badge
+    const mode = bay && bay.reservedFor ? 'gold' : bay && bay.blockedByBin ? 'bin' : 'std';
+    if (o._mode === mode) return; o._mode = mode;
+    const g = this.g, gold = mode === 'gold', bin = mode === 'bin';
+    o.glow.material = gold ? this.goldGlow : bin ? this.redGlow : g.bayGlowMat; o.beam.material = gold ? this.goldBeam : bin ? this.redBeam : g.beamMat; o.p.material = gold ? this.starMat : bin ? this.binMat : g.pMat;
   }
 
   // =================================================================== campervan helpers
@@ -830,7 +857,22 @@ const H = {
       const freeBays = g.bays.filter(b => !b.taken); // never park the lorry on a free space, or wall one off down a cul-de-sac
       const movers = [...g.cars, ...this.npcs.filter(n => n.on).map(n => n.car)].filter(c => c.state === 'drive');
       const fx = Math.cos(P.h), fy = Math.sin(P.h);
-      for (const e of W.edges) {
+      const edgeOk = (e) => { // the lorry may block e: everything stays connected, nobody gets walled into a cul-de-sac
+        if (e.len < 30 || W.blocked.has(e.i) || (e.deadEnd && freeBays.some(b => b.e === e))) return null;
+        const on = movers.filter(c => !c.isPlayer && W.project(c.x, c.y).e === e);
+        if (e.deadEnd && on.length) return null;
+        W.blocked.add(e.i); const ok = this.connected(); W.blocked.delete(e.i); return ok ? on : null;
+      };
+      // first choice: on your road (or the next one) 18-45 m ahead, so you see it and have to go round
+      for (let dd = 18; dd <= 45 && !best; dd += 3) {
+        const q = this.ahead(P, dd), e = q.e, on = edgeOk(e); if (!on) continue;
+        const s = clamp(q.s, 7.5, e.len - 7.5), mouth = s < 10 ? e.a : s > e.len - 10 ? e.b : -1;
+        if (mouth >= 0 && W.nodes[mouth].edges.length < 2) continue;
+        const p = W.pointAt(e, s); if (!this.clearOfCars(p.x, p.y, 6.5) || Math.hypot(p.x - P.x, p.y - P.y) < 9) continue;
+        if (on.some(c => (c.x - p.x) * Math.cos(c.h) + (c.y - p.y) * Math.sin(c.h) < 0 || Math.hypot(c.x - p.x, c.y - p.y) < 22)) continue;
+        best = { e, s, p, mouth };
+      }
+      if (!best) for (const e of W.edges) {
         if (e.len < 30 || W.blocked.has(e.i) || (e.deadEnd && freeBays.some(b => b.e === e))) continue;
         // nobody (bar the player, who can turn round) may be heading into the lorry or stuck down a cul-de-sac behind it
         const on = movers.filter(c => !c.isPlayer && W.project(c.x, c.y).e === e);
@@ -845,7 +887,7 @@ const H = {
           if (d < 9 || d > (forced ? 500 : 120) || !this.clearOfCars(p.x, p.y, 6.5)) continue;
           if (on.some(c => (c.x - p.x) * Math.cos(c.h) + (c.y - p.y) * Math.sin(c.h) < 0 || Math.hypot(c.x - p.x, c.y - p.y) < 22)) continue;
           const ahead = (p.x - P.x) * fx + (p.y - P.y) * fy > 0;
-          const v = this.vis(p.x, p.y, 3, .3); if (!v && !forced) continue;
+          const v = this.vis(p.x, p.y, 3, .3); if (!v && d > 80) continue;
           const sc = Math.abs(d - 15) + (v ? 0 : 45) + (ahead ? 0 : 6) + Math.random() * 4;
           if (sc < bs) { bs = sc; best = { e, s, p, mouth }; }
         }
@@ -1056,10 +1098,11 @@ const H = {
 
   whatsapp: {
     start(a) {
-      const g = this.g, R = this.rivals(); if (!R.length) return false;
-      for (const c of R) { c.huntT = a.dur; this.addIcon(a, 'whatsapp', c); if (g.state === 'scramble' && c.ai.mode === 'seek') g.aiPick(c); }
+      const g = this.g, P = g.player; let R = this.rivals(); if (!R.length || !P) return false;
+      R = R.sort((p, q) => Math.hypot(p.x - P.x, p.y - P.y) - Math.hypot(q.x - P.x, q.y - P.y)).slice(0, 2); // the two nearest come for you
+      for (const c of R) { c.huntT = a.dur; this.addIcon(a, 'whatsapp', c); c.ai.anchor = P; if (Math.hypot(c.x - P.x, c.y - P.y) > 40) c.ai.repath(); if (g.state === 'scramble' && c.ai.mode === 'seek') g.aiPick(c); }
       g.audio.sfx('phone_ping', { vol: .9 }); g.after(() => g.audio.sfx('phone_ping', { vol: .7, rate: 1.12 }), 260);
-      const P = g.player, near = R.sort((p, q) => Math.hypot(p.x - P.x, p.y - P.y) - Math.hypot(q.x - P.x, q.y - P.y))[0]; g.juice.bubble(near, pick(LINES.whatsapp));
+      g.juice.bubble(R[0], pick(LINES.whatsapp));
     },
     tick(a) { for (const c of this.g.cars) if (c.huntT > 0) c.huntT = Math.max(0, a.dur - a.t); },
     end() { for (const c of this.g.cars) if (c.huntT > 0 || c.ai) { c.huntT = 0; if (c.ai && c.state === 'drive' && c.ai.mode === 'cruise') c.ai.repath(); } },
@@ -1070,7 +1113,7 @@ const H = {
       const g = this.g, P = this.focus(); let old = null, bd = 1e9;
       for (const b of g.bays) if (this.bayFree(b)) { const d = Math.hypot(b.x - P.x, b.y - P.y); if (d < bd) { bd = d; old = b; } }
       if (!old) return false;
-      const slot = this.freeSlot(P.x, P.y, 60, 140) || this.freeSlot(P.x, P.y, 38, 300); if (!slot) return false;
+      const slot = this.freeSlot(P.x, P.y, 20, 45) || this.freeSlot(P.x, P.y, 15, 55); if (!slot) return false; // still a space reasonably near
       const nb = this.swapBay(old, slot, true); if (!nb) return false;
       Object.assign(a, { x: old.x, y: old.y, mx: nb.x, my: nb.y, persist: true });
       const fx = Math.cos(old.h), fy = Math.sin(old.h);
@@ -1172,8 +1215,9 @@ const H = {
       const r = W.route(from, hd, back.e, back.s), steps = r && r.cost < 160 ? r.steps : W.cruise(from, hd);
       const pts = W.sampleSteps(steps, 1.2, 2); if (pts.length < 12) return false;
       a.path = pts; a.pi = 0; a.pd = 0; a.x = pts[0].x; a.y = pts[0].y; a.h = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x); a.gone = false;
-      for (const c of g.cars) if (!c.isPlayer && c.state === 'drive') { c.holdT = 5; c.holdDur = 5; c.holdMode = 'pull'; }
-      for (const N of this.npcs) if (N.on) { N.car.holdT = 5; N.car.holdDur = 5; N.car.holdMode = 'pull'; }
+      const hold = g.state === 'scramble' ? 2.6 : 5;
+      for (const c of g.cars) if (!c.isPlayer && c.state === 'drive') { c.holdT = hold; c.holdDur = hold; c.holdMode = 'pull'; }
+      for (const N of this.npcs) if (N.on) { N.car.holdT = hold; N.car.holdDur = hold; N.car.holdMode = 'pull'; }
       const L = 3.25 * K; a.cs = [-1, 0, 1].map(k => ({ k: k * (L / 2 - 1.1), s: this.addStatic(a, a.x, a.y, 1.1) }));
       this.amb.visible = true; this.amb.position.set(a.x, 0, -a.y);
       g.audio.sfx('siren', { vol: .75 }).then(s => { if (!s) return; if (a.ended) { try { s.stop(); } catch { } return; } s.loop = true; a.siren = s; });
@@ -1203,16 +1247,23 @@ const H = {
 
   ocado: {
     start(a) {
-      const g = this.g, R = this.rivals(); if (!R.length) return false;
-      const bays = g.bays.filter(b => !b.taken); let best = null, bd = 1e9;
-      for (const c of R) for (const b of bays) { const d = Math.hypot(c.x - b.x, c.y - b.y); if (d < bd) { bd = d; best = c; } }
-      best ||= R[0]; a.car = best; best.holdT = a.dur; best.holdDur = a.dur; best.holdMode = 'stop';
+      const g = this.g, R = this.rivals(), P = this.focus(); if (!R.length || !P) return false;
+      // the rival nearest you (on screen if possible) stops dead to sign for the shopping; the van pulls up beside them
+      let best = null, bd = 1e9;
+      for (const c of R) { const d = Math.hypot(c.x - P.x, c.y - P.y) + (this.vis(c.x, c.y, 1, .3) ? 0 : 25); if (d < bd) { bd = d; best = c; } }
+      if (g.state === 'scramble') a.dur = 4;
+      a.car = best; best.holdT = a.dur; best.holdDur = a.dur; best.holdMode = 'stop'; best.vx *= .3; best.vy *= .3;
       this.addIcon(a, 'ocado', best); g.juice.bubble(best, pick(LINES.ocado), 3);
-      g.audio.sfx('phone_ping', { vol: this.vol(best.x, best.y, 1), rate: .9 });
-      a.mx = best.x; a.my = best.y;
+      g.audio.sfx('phone_ping', { vol: this.vol(best.x, best.y, 1), rate: .9 }); g.audio.sfx('horn', { vol: this.vol(best.x, best.y, .6), rate: 1.2 });
+      a.mx = best.x; a.my = best.y; a.vt = 0;
+      // the van pulls up right in front of them (decor only: no collider, so nobody gets stuck behind it)
+      const fx = Math.cos(best.h), fy = Math.sin(best.h), off = best.L * .5 + 3.25 * K * .5 + .9;
+      a.vx = best.x + fx * off; a.vy = best.y + fy * off; a.vh = best.h;
+      this.ocadoVan.visible = true; g.fx.poof(a.vx, a.vy, 2, 0xffffff, 14);
     },
     tick(a) { const c = a.car; if (c.state !== 'drive') { a.done = true; return; } c.holdT = Math.max(c.holdT, .05); a.mx = c.x; a.my = c.y; },
-    end(a) { if (a.car) { a.car.holdT = 0; a.car.ai?.repath(); } },
+    sync(a, dt, t) { this.ocadoVan.position.set(a.vx, 0, -a.vy); this.ocadoVan.rotation.y = a.vh; this.ocadoVan.children[0].position.y = Math.abs(Math.sin(t * 3)) * .02; },
+    end(a) { this.ocadoVan.visible = false; if (a.vx !== undefined) this.g.fx.poof(a.vx, a.vy, 1.6, 0xffffff, 10); if (a.car) { a.car.holdT = 0; a.car.ai?.repath(); } },
   },
 
   bells: {

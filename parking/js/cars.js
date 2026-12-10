@@ -184,6 +184,30 @@ export class Car {
     // v3 random events (events.js): speedMul (sat-nav), immuneT (residents' permit), holdT/holdMode (frozen by Ocado /
     // pulled over for blue lights, main.js swaps in events.holdControl), wobbleT (cathedral bells), huntT (WhatsApp).
     this.speedMul = 1; this.immuneT = 0; this.holdT = 0; this.wobbleT = 0; this.huntT = 0;
+    // v4: scripted reverse-swing (auto-turn) and ghosting through a car you're wedged against (main.js collide)
+    this.swing = null; this.ghostT = 0; this.ghostWith = null; this.ghostTot = 0;
+  }
+  // Auto-turn: a snappy (~0.8 s) scripted J-turn so the car ends up facing `toH`. Rotation is kinematic; the car
+  // slides towards the new heading while it spins, so it backs up first and drives off forwards. Collisions still apply.
+  startSwing(toH) {
+    if (this.swing) return false;
+    const da = wrap(toH - this.h);
+    this.swing = { to: toH, dir: Math.sign(da) || 1, t: 0 };
+    this.drift = false; this.driftT = 0; this.driftHold = 0; this.boostT = Math.min(this.boostT, 0);
+    return true;
+  }
+  swingStep(dt) {
+    const s = this.swing; s.t += dt;
+    let r = wrap(s.to - this.h); if (Math.sign(r) !== s.dir && Math.abs(r) > 1.2) r += s.dir * 2 * Math.PI; // keep turning the way we started
+    const rate = 5.2 * Math.min(1, .3 + s.t * 5), step = Math.sign(r) * Math.min(Math.abs(r), rate * dt);
+    this.h = wrap(this.h + step); this.yawRate = step / Math.max(dt, 1e-4);
+    this.steer += (-s.dir * this.stats.turn - this.steer) * Math.min(1, dt * 12); // wheels on full lock (it's reversing)
+    // velocity eases towards the target direction: first a reverse, then a roll forwards out of the turn
+    const ux = Math.cos(s.to), uy = Math.sin(s.to), k = Math.min(1, dt * 7), vt = 3.6;
+    this.vx += (ux * vt - this.vx) * k; this.vy += (uy * vt - this.vy) * k;
+    this.slide = 0;
+    this.x += this.vx * dt; this.y += this.vy * dt;
+    if (Math.abs(r) < .08 || s.t > 1.25 || this.spinT > 0) this.swing = null;
   }
   get speed() { return this.vx * Math.cos(this.h) + this.vy * Math.sin(this.h); }
   circles() { const fx = Math.cos(this.h), fy = Math.sin(this.h); return this.offs.map(t => ({ x: this.x + fx * t, y: this.y + fy * t, r: this.r })); }
@@ -191,6 +215,7 @@ export class Car {
 
   // Arcade physics. `ctl` = {throttle -1..1, steer -1..1, brake 0..1}
   physics(dt, ctl) {
+    if (this.swing) return this.swingStep(dt);
     const st = this.stats, fx = Math.cos(this.h), fy = Math.sin(this.h);
     let vf = this.vx * fx + this.vy * fy, vl = this.vx * -fy + this.vy * fx;
     const boosting = this.boostT > 0; if (boosting) this.boostT -= dt;
@@ -241,19 +266,41 @@ export class Car {
 export class AIDriver {
   constructor(car, world, pers) { this.car = car; this.world = world; this.p = pers; this.mode = 'cruise'; this.path = []; this.idx = 0; this.stuck = 0; this.revT = 0; this.react = 0; this.honk = 0; }
   setCruise() { this.mode = 'cruise'; this.target = null; this.repath(); }
+  // heading to route with: on an edge blocked by the white van (main.js sets world.blockAt), with the van ahead, plan as if facing the other way (the swing turns us)
+  routeH(pr) {
+    const c = this.car, bs = this.world.blockAt?.get(pr.e.i);
+    if (bs == null) return c.h;
+    const fwd = Math.cos(c.h) * pr.tx + Math.sin(c.h) * pr.ty >= 0 ? 1 : -1;
+    return (bs - pr.s) * fwd > -4 ? c.h + Math.PI : c.h;
+  }
+  // route, but also consider turning round on the spot (the auto-turn swing) when the road graph would send us the long way (cruising only: in the scramble a swing costs more than it saves)
+  route2(pr, h, e, s) {
+    const r = this.world.route(pr, h, e, s), b = this.world.route(pr, h + Math.PI, e, s);
+    return b && (!r || b.cost + 25 < r.cost) ? b : r;
+  }
   repath() {
-    const c = this.car, pr = this.world.project(c.x, c.y);
+    const c = this.car, pr = this.world.project(c.x, c.y), h = this.routeH(pr);
     if (this.mode === 'cruise') {
-      // musical chairs: while the music plays, circle past the coned-off spaces (main.js sets `lure`)
-      let r = null;
-      if (this.lure?.length && Math.random() < .65) {
+      let r = null, steps = null;
+      const A = this.anchor; // main.js: the player. Stay within ~60 m of them so the fun happens on screen
+      if (A) {
+        if (Math.hypot(A.x - c.x, A.y - c.y) > 55) { const pa = this.world.project(A.x + (A.vx || 0) * 2.5, A.y + (A.vy || 0) * 2.5); r = this.route2(pr, h, pa.e, pa.s); } // head for where they're going
+        else { // of a few random loops, take the one that ends nearest the anchor
+          let bd = 1e9;
+          for (let k = 0; k < 3; k++) {
+            const st = this.world.cruise(pr, h).slice(0, 3), l = st[st.length - 1], p = this.world.pointAt(l.e, l.s1), m = this.world.pointAt(st[0].e, st[0].s1);
+            const d = Math.max(Math.hypot(p.x - A.x, p.y - A.y), Math.hypot(m.x - A.x, m.y - A.y) * .8) + Math.random() * 10;
+            if (d < bd) { bd = d; steps = st; }
+          }
+        }
+      } else if (this.lure?.length && Math.random() < .65) { // school-run NPCs: circle near a point
         const b = this.lure[Math.floor(Math.random() * this.lure.length)], s = Math.max(2, Math.min(b.e.len - 2, b.s + (Math.random() < .5 ? -8 : 8)));
-        r = this.world.route(pr, c.h, b.e, s); if (r && r.cost > 240) r = null;
+        r = this.world.route(pr, h, b.e, s); if (r && r.cost > 240) r = null;
       }
-      this.path = this.world.sampleSteps(r ? r.steps : this.world.cruise(pr, c.h), 1.05);
+      this.path = this.world.sampleSteps(r ? r.steps : steps || this.world.cruise(pr, h), 1.05);
     }
     else if (this.target) {
-      const r = this.world.route(pr, c.h, this.target.e, this.target.s);
+      const r = this.world.route(pr, h, this.target.e, this.target.s);
       if (!r) { this.path = []; return; }
       const pts = this.world.sampleSteps(r.steps, 1.05), sl = this.target, off = sl.e.w / 2 - 1.15;
       // blend the last stretch towards the kerb
@@ -275,6 +322,8 @@ export class AIDriver {
   control(dt, game) {
     const c = this.car, out = { throttle: 0, steer: 0, brake: 0 };
     if (this.react > 0) this.react -= dt;
+    this.kcool = Math.max(0, (this.kcool || 0) - dt);
+    if (c.swing) { this.stuck = 0; this.prog = 0; this.lastPos = null; return out; } // auto-turn in progress (physics drives)
     if (!this.path.length) { this.repath(); if (!this.path.length) return out; }
     // advance along path
     while (this.idx < this.path.length - 1) {
@@ -294,17 +343,18 @@ export class AIDriver {
     if (hunt) tgt = pl;
     const want = Math.atan2(tgt.y - c.y, tgt.x - c.x), da = wrap(want - c.h);
     // speed target
-    let vmax = hunt ? this.p.race : this.mode === 'cruise' ? this.p.cruise + (this.aggro ? 1 : 0) : this.p.race + (game.timer < 20 ? 2.5 : 0) + (this.aggro ? 1.5 : 0);
+    let vmax = hunt ? this.p.race : this.mode === 'cruise' ? this.p.cruise + (this.aggro ? 1 : 0) : this.p.race + (game.timer < 6 ? 2 : 0) + (this.aggro ? 1.5 : 0);
+    if (this.mode === 'cruise' && this.anchor) { const ad = Math.abs(this.anchor.x - c.x) + Math.abs(this.anchor.y - c.y); if (ad > 75) vmax += ad > 110 ? 5 : 3; } // catch the pack up
     if (c.wobbleT > 0) vmax *= .7; // cathedral bells: distracted
     const far = this.path[Math.min(this.path.length - 1, this.idx + 7)], fa = Math.abs(wrap(Math.atan2(far.y - c.y, far.x - c.x) - c.h));
     if (fa > .45) vmax *= Math.max(.35, 1 - (fa - .45));
     if (this.mode === 'seek') {
       const end = this.path[this.path.length - 1], dEnd = Math.hypot(end.x - c.x, end.y - c.y);
-      if (dEnd < 22) vmax = Math.min(vmax, 4.6 + dEnd * .42); // snap-park assist takes over inside 7 m
+      if (dEnd < 22) vmax = Math.min(vmax, (this.target?.blockedByBin ? 6.5 : 4.6) + dEnd * .42); // snap-park assist takes over inside 5 m (a bin in the bay: ram it)
     }
     // don't drive into the car in front (events.traffic() adds the school-run Range Rovers)
     for (const o of game.events ? game.events.traffic() : game.cars) {
-      if (o === c || o.state === 'out' || (hunt && o === pl)) continue;
+      if (o === c || o.state === 'out' || (hunt && o === pl) || (c.ghostT > 0 && c.ghostWith === o) || (o.ghostT > 0 && o.ghostWith === c)) continue;
       const dx = o.x - c.x, dy = o.y - c.y, fx = Math.cos(c.h), fy = Math.sin(c.h);
       const fwd = dx * fx + dy * fy, lat = Math.abs(-dx * fy + dy * fx);
       if (fwd <= 0 || fwd > 16 || this.pushT > 0) continue;
@@ -340,19 +390,10 @@ export class AIDriver {
     }
     // three-point turn when the way ahead is really behind us
     const far2 = this.path[Math.min(this.path.length - 1, this.idx + 4)], dFar = wrap(Math.atan2(far2.y - c.y, far2.x - c.x) - c.h);
-    this.kcool = Math.max(0, (this.kcool || 0) - dt);
-    if (this.kturn || (!this.kcool && Math.abs(dFar) > 2.15 && Math.abs(da) > 1.9 && Math.abs(c.speed) < 4.5)) {
-      const k = this.kturn ||= { dir: 1, t: 0, total: 0 }; k.t += dt; k.total += dt;
-      const sgn = Math.sign(da) || 1, fx = Math.cos(c.h), fy = Math.sin(c.h), reach = c.L / 2 + .9;
-      const clear = (x, y) => { let d = this.world.sd(x, y); for (const o of game.residents.near(x, y)) d = Math.min(d, Math.hypot(o.x - x, o.y - y) - o.r + .2); return d; };
-      const front = clear(c.x + fx * reach, c.y + fy * reach), back = clear(c.x - fx * reach, c.y - fy * reach);
-      const blocked = k.t > .7 && Math.abs(c.speed) < .3;
-      if (k.dir > 0 && k.t > .35 && (front < .9 || k.t > 2.2 || blocked)) { k.dir = -1; k.t = 0; }
-      else if (k.dir < 0 && k.t > .35 && (back < .9 || k.t > 2.2 || blocked)) { k.dir = 1; k.t = 0; }
-      if (Math.abs(da) < .7) this.kturn = null;
-      if (k.total > 8) { this.kturn = null; this.kcool = 4; this.revT = .8; this.revSteer = -sgn; this.repathSoon = true; }
-      out.throttle = .6 * k.dir; out.steer = sgn * k.dir; this.stuck = 0; this.prog = 0; this.lastPos = null;
-      return out;
+    // the way ahead is really behind us: auto-turn (the same scripted reverse-swing the player gets)
+    if (!this.kcool && Math.abs(dFar) > 2.15 && Math.abs(da) > 1.9 && Math.abs(c.speed) < 4.5) {
+      c.startSwing(Math.atan2(far2.y - c.y, far2.x - c.x)); this.kcool = 1.6; this.stuck = 0; this.prog = 0; this.lastPos = null;
+      out.brake = 1; return out;
     }
     out.steer = Math.max(-1, Math.min(1, da * 2.2));
     if (c.wobbleT > 0) { this.wob = (this.wob || 0) + dt * 5.5; out.steer = Math.max(-1, Math.min(1, out.steer + Math.sin(this.wob) * .8 + Math.sin(this.wob * 2.3) * .3)); }
@@ -362,20 +403,23 @@ export class AIDriver {
     this.prog = (this.prog || 0) + dt;
     if (!this.lastPos) this.lastPos = [c.x, c.y];
     let trig = false;
-    if (this.prog > 2.2) {
-      trig = Math.hypot(c.x - this.lastPos[0], c.y - this.lastPos[1]) < 1.6 && !this.waitOk;
+    if (this.prog > 1.6) {
+      trig = Math.hypot(c.x - this.lastPos[0], c.y - this.lastPos[1]) < 1.4 && !this.waitOk;
       this.prog = 0; this.lastPos = [c.x, c.y];
     }
     if (vmax > 2 && Math.abs(vf) < .7) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt * 2);
     if (this.pushT > 0) this.pushT -= dt;
-    if (this.stuck > 1.3 || trig) {
+    if (this.stuck > .8 || trig) {
       this.stuck = 0;
       // who's in the way? lower in the pecking order backs off, the other pushes on
       let blocker = null, bd = 9;
       for (const o of game.cars) { if (o === c || o.state === 'out') continue; const d = Math.hypot(o.x - c.x, o.y - c.y); if (d < bd) { bd = d; blocker = o; } }
       const iYield = !blocker || blocker.isPlayer || blocker.state !== 'drive' || game.cars.indexOf(c) > game.cars.indexOf(blocker);
-      if (!iYield) { this.pushT = 1.8; this.prog = 0; this.lastPos = null; return out; }
-      this.revT = iYield && blocker ? 1.6 + Math.random() * 1.2 : .6 + Math.random() * 1.6; this.revSteer = (Math.random() < .5 ? 1 : -1);
+      if (!iYield) { this.pushT = 1.2; this.prog = 0; this.lastPos = null; return out; }
+      // pinned nose-first against something with the route ahead clear: auto-turn instead of a long reverse
+      const fx = Math.cos(c.h), fy = Math.sin(c.h), front = this.world.sd(c.x + fx * (c.L / 2 + .8), c.y + fy * (c.L / 2 + .8));
+      if (front < .3 && !this.kcool && Math.abs(da) > 1.2) { c.startSwing(c.h + Math.sign(da) * Math.min(Math.PI * .9, Math.abs(da) + .3)); this.kcool = 1.6; this.repathSoon = true; return out; }
+      this.revT = blocker && bd < 7 ? .6 + Math.random() * .4 : .5 + Math.random() * .5; this.revSteer = (Math.random() < .5 ? 1 : -1);
       if (Math.random() < .6) game.honk(c);
       this.repathSoon = true;
     }

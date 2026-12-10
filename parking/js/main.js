@@ -43,11 +43,16 @@ const RIVALS = [
   { name: 'The Vicar', role: 'van', colour: 'crimson', stats: { speed: 13, accel: 7, turn: .58, mass: 1.4 }, p: { cruise: 8.5, race: 13, react: [.5, 1.1] } },
   { name: 'Barbara', role: 'hatch', colour: 'pink', stats: { speed: 15, accel: 9, turn: .62, mass: 1.0 }, p: { cruise: 9.5, race: 14.5, react: [.35, .8] } },
 ];
-// v2 tuning
-const SCRAMBLE_T = 30, LAST_SPACE_T = 15, PARKED_CLAMP_T = 10, WATCH_T = 14; // scramble timers (sim seconds)
-const FF_DELAY = 1.5, FF_SCALE = 3, SLOWMO_T = .35, SLOWMO_SCALE = .3;       // fast-forward / slow-mo (real seconds)
-const SNAP_R = 4, SNAP_V = 10, AI_SNAP_R = 7, AI_SNAP_V = 8, SNAP_T = .35;    // snap-park assist
-const WARDEN_FINE = 50, SURVIVE_PTS = 100, WIN_PTS = 1000;
+// v4 tuning (pacing pass): spaces appear near the pack when the music stops, short scramble, no timeout bail-out
+const N_CARS = 6;                                                              // you + 5 rivals = 5 rounds, ~3 minutes
+const SCRAMBLE_T = 12, LAST_SPACE_T = 8, PARKED_CLAMP_T = 8, WATCH_T = 12;     // scramble timers (sim seconds; round 1, the tutorial, gets +2)
+const SPACE_NEAR = [14, 45], SPACE_IDEAL = 24;                                 // each space this far (by road) from "its" car
+const GRACE_R = 6;                                                             // at timeout only cars this close to a free space squeeze in
+const FF_DELAY = .5, FF_SCALE = 3, FF_MAX = 6, FF_REAL = 1.4, SLOWMO_T = .35, SLOWMO_SCALE = .3; // fast-forward: the rest of a scramble takes <= FF_REAL s
+const CINE_HOLD = 1.1, RESOLVE_HOLD = 1200, OUT_HOLD = 2000;                   // camera stays on your park (real s); between-round holds (ms)
+const SNAP_R = 7, SNAP_V = 12, AI_SNAP_R = 5, AI_SNAP_V = 8, SNAP_T = .35;     // snap-park assist: the human gets the help
+const WARDEN_FINE = 50, SURVIVE_PTS = 100, SURVIVE_STEP = 50, WIN_PTS = 1000;   // score is mostly parking + survival
+const COIN_PTS = 1, HIT_PTS = { clamp: 50, alarm: 40, cones: 40, resAlarm: 20 }, DRIFT_PTS = [10, 25];
 const C_BRAKE = { throttle: 0, steer: 0, brake: 1 }, C_SPIN = { throttle: 0, steer: 0, brake: .25 };
 // UI: DJ subtitles. Only these lines get one (short, <= 8 words); everything else (chatter, events, items) is audio only.
 const SUBS = { intro: 'Music on: drive. Music off: PARK!', final_round: 'Two cars. One space.', hazard_bin: 'Bin in a space! Knock it out', hazard_van: 'Van blocking a street!', win: 'King of the Kerb!' };
@@ -249,6 +254,11 @@ class Game {
       const mag = Math.min(1, (L - 8) / 47), want = Math.atan2(-dy, dx); // screen-up = north
       const desired = rev ? want + Math.PI : want, da = wrap(desired - c.h);
       const vf = c.speed;
+      // auto-turn: stick well behind you (> ~120 deg) -> a scripted reverse-swing so you end up facing the stick
+      if (!rev && Math.abs(da) > 2.1 && mag > .35) {
+        if (Math.abs(vf) < 4) { if (c.startSwing(want)) this.stats && (this.stats.swings = (this.stats.swings || 0) + 1); return out; }
+        out.brake = 1; return out; // too quick: stop first, then swing
+      }
       out.steer = Math.max(-1, Math.min(1, da * 2.4)) * (vf < -.3 ? -1 : 1);
       out.throttle = (rev ? -1 : 1) * mag * (Math.abs(da) > 1.7 ? .55 : 1);
     } else if (rev) out.throttle = -.7;
@@ -453,10 +463,11 @@ class Game {
     const spots = [];
     const loopEdges = this.world.edges.filter(e => !e.deadEnd && e.len > 40);
     let tries = 0;
-    while (spots.length < specs.length && tries++ < 500) {
+    while (spots.length < specs.length && tries++ < 900) {
       const e = pick(loopEdges), s = rand(14, e.len - 14), p = this.world.pointAt(e, s), dir = Math.random() < .5 ? 1 : -1;
       const tx = p.tx * dir, ty = p.ty * dir, x = p.x - ty * 1.05, y = p.y + tx * 1.05;
-      if (spots.some(q => Math.hypot(q.x - x, q.y - y) < 22)) continue;
+      if (spots.some(q => Math.hypot(q.x - x, q.y - y) < 18)) continue;
+      if (spots.length && tries < 700 && Math.hypot(spots[0].x - x, spots[0].y - y) > 75) continue; // keep the pack together
       spots.push({ x, y, h: Math.atan2(ty, tx) });
     }
     specs.forEach((sp, i) => {
@@ -496,10 +507,11 @@ class Game {
     this.audio.ctx?.resume(); this.audio.speaking?.s.stop?.();
     this.show(null); $('hud').classList.remove('hidden', 'watch'); this.watching = false; this.paused = false;
     const pc = PLAYER_CARS[this.pickIdx];
-    const rivals = RIVALS.slice().sort(() => this.rng() - .5).filter(r => r.role !== pc.role || r.colour !== pc.colour).slice(0, 7);
+    const rivals = RIVALS.slice().sort(() => this.rng() - .5).filter(r => r.role !== pc.role || r.colour !== pc.colour).slice(0, N_CARS - 1);
     this.spawnCars([{ ...pc, name: 'You', isPlayer: true }, ...this.withMates(rivals).map(r => ({ ...r }))]); // UI hook: mates' names
     this.round = 0; this.stats = { bumps: 0, rounds: 0, start: performance.now(), parks: 0, styles: 0, steals: 0, coins: 0, items: 0, itemHits: 0, pickups: 0, alarms: 0, drifts: 0, fines: 0, bestCombo: 0 };
     this.score = this.scoreShown = 0; this.coinsThisGame = 0; this.combo = 0; this.comboT = 9; this._ended = false; this._ffSaid = 0;
+    this.pts = { parks: 0, survive: 0, win: 0, coins: 0, stunts: 0, fines: 0 }; // where the score came from (results breakdown)
     $('score').textContent = '0'; $('coinsLbl').textContent = '£0'; $('combo').classList.add('hidden');
     this.player.canDrift = true; this.player.siren = pc.id === 'panda'; this.resetFun(); this.events.reset(); this.updateItemBtn();
     pev('game_start', { carId: pc.id, gid: this.gen });
@@ -510,59 +522,91 @@ class Game {
     this.nextRound(true);
   }
   alive() { return this.cars.filter(c => c.state !== 'out'); }
+  // Musical chairs: the spaces appear the moment the music stops, near the pack. Each of n cars (all but one, picked at
+  // random) gets one space 15-50 m away by road, not much nearer anyone else, and never right under anyone's nose.
   chooseBays(n) {
-    const alive = this.alive(), out = [];
-    const ok = (s, minD) => !alive.some(c => Math.hypot(c.x - s.x, c.y - s.y) < 14) && !out.some(o => o.id === s.id || Math.hypot(o.x - s.x, o.y - s.y) < minD);
-    for (const [near, minD] of [[110, 35], [150, 25], [220, 12], [1e4, 0]]) {
-      let guard = 0;
-      while (out.length < n && guard++ < 300) {
-        const c = alive[(out.length + guard) % alive.length];
-        const cand = this.world.slots.filter(s => Math.hypot(c.x - s.x, c.y - s.y) < near && ok(s, minD));
-        if (cand.length) out.push(pick(cand));
+    const W = this.world, cars = this.cars.filter(c => c.state === 'drive');
+    if (n <= 0 || !cars.length) return [];
+    const proj = new Map(cars.map(c => [c, W.project(c.x, c.y)])), memo = new Map();
+    const rd = (c, s) => { // road distance from car c to slot s (memoised for this call)
+      const k = c.name + ':' + s.id; let v = memo.get(k);
+      if (v === undefined) { const r = W.route(proj.get(c), c.h, s.e, s.s); v = r ? r.cost : 1e9; memo.set(k, v); }
+      return v;
+    };
+    const cand = W.slots.filter(s => !W.blocked.has(s.e.i) && !cars.some(c => Math.abs(c.x - s.x) < 12 && Math.abs(c.y - s.y) < 12 && Math.hypot(c.x - s.x, c.y - s.y) < 12)
+      && this.events.slotClear(s));
+    if (n === 1 && cars.length === 2) { // the final: one space, as near to equidistant as the streets allow
+      let best = null, bs = 1e9;
+      for (const s of cand) {
+        const da = rd(cars[0], s), db = rd(cars[1], s); if (da >= 1e9 || db >= 1e9) continue;
+        const sc = Math.max(Math.abs(da - SPACE_IDEAL), Math.abs(db - SPACE_IDEAL)) + Math.abs(da - db) * 1.5 + Math.random() * 6;
+        if (sc < bs) { bs = sc; best = s; }
       }
+      if (best) return [{ ...best, slot: best, taken: null }];
     }
-    return out.map(s => ({ ...s, slot: s, taken: null }));
+    const anchors = cars.slice().sort(() => Math.random() - .5).slice(0, n), out = [];
+    for (const [lo, hi, ideal, strict] of [[SPACE_NEAR[0], SPACE_NEAR[1], SPACE_IDEAL, true], [SPACE_NEAR[0], SPACE_NEAR[1], SPACE_IDEAL, false], [10, 80, 30], [6, 160, 40], [0, 1e9, 60]]) {
+      for (const a of anchors) {
+        if (out.length >= n) break;
+        if (out.some(o => o.anchor === a)) continue;
+        let best = null, bs = 1e9;
+        for (const s of cand) {
+          if (Math.abs(s.x - a.x) > hi + 10 && hi < 1e8) continue;
+          if (out.some(o => o.id === s.id || Math.hypot(o.x - s.x, o.y - s.y) < 13)) continue;
+          const d = rd(a, s); if (d < lo || d > hi) continue;
+          let sc = Math.abs(d - ideal) + Math.random() * 12, nearer = false;
+          for (const o of cars) if (o !== a && Math.abs(o.x - s.x) < hi && Math.abs(o.y - s.y) < hi && rd(o, s) < d - 4) { nearer = true; break; } // not handed to someone else
+          if (nearer) { if (strict) continue; sc += 14; }
+          if (sc < bs) { bs = sc; best = s; }
+        }
+        if (best) out.push({ ...best, slot: best, taken: null, anchor: a });
+      }
+      if (out.length >= n) break;
+    }
+    for (const o of out) delete o.anchor;
+    return out;
   }
   nextRound(first = false) {
     this.round++; const alive = this.alive(), n = alive.length - 1;
-    this.state = 'countdown'; this.removeHazards(); this.resetRound();
-    this.aggro = alive.length <= 4; // the final three rounds get spicy
-    // unpark everyone onto the road
+    this.removeHazards(); this.resetRound();
+    this.aggro = alive.length <= 3; // the last two rounds get spicy
+    // unpark everyone onto the road (a rolling start: the music just comes back on)
     for (const c of alive) {
       if (c.state === 'parked' || c.state === 'parking') {
         const p = this.world.pointAt(c.bay.e, c.bay.s), dir = Math.cos(c.h) * p.tx + Math.sin(c.h) * p.ty >= 0 ? 1 : -1;
         const tx = p.tx * dir, ty = p.ty * dir;
         c.place(p.x - ty * 1.05, p.y + tx * 1.05, Math.atan2(ty, tx));
+        if (!first) { c.vx = tx * 4; c.vy = ty * 4; }
       }
-      c.state = 'drive'; c.bay = null; c.clampT = 0; c.still = 0; c.spinT = 0; c.boostT = 0; c.drift = false; c.driftT = 0; c.driftDone = 0; c.ai?.setCruise();
-      if (c.ai) c.ai.aggro = this.aggro;
+      c.state = 'drive'; c.bay = null; c.clampT = 0; c.still = 0; c.spinT = 0; c.boostT = 0; c.drift = false; c.driftT = 0; c.driftDone = 0; c.swing = null; c.ghostT = 0; c.ghostWith = null; c.ai?.setCruise();
+      if (c.ai) { c.ai.aggro = this.aggro; c.ai.lure = null; }
     }
     // toys for the music phase: coin lines near the player, mystery boxes around the block
     const P = this.player && this.player.state !== 'out' ? this.player : null;
     this.toys.clearCoins(); if (P) this.toys.layCoins(P.x, P.y, 6);
     this.toys.layBoxes(alive.length <= 3 ? 4 : 5, alive);
-    this.bays = this.chooseBays(n);
-    for (const c of alive) if (c.ai) { c.ai.lure = this.bays; c.ai.repath(); }
-    this.residents.setOpen(new Set(this.bays.map(b => b.id)));
+    this.bays = []; this.nSpaces = n; // spaces are chosen when the music stops
+    this.residents.setOpen(new Set());
     this.showBays();
     this.renderRivals();
     $('roundLbl').textContent = n === 1 ? 'THE FINAL' : 'Round ' + this.round;
     $('countLbl').textContent = `${alive.length} cars · ${n} space${n > 1 ? 's' : ''}`;
-    this.setPhase('GET READY', '');
     this.timer = 0; this.warned = false;
-    this.cdStarted = false;
-    if (first) { this.introSkip = true; $('skipHint').classList.remove('hidden'); }
-    const go = async () => {
-      let wait = 0;
-      if (first) {
-        const seen = store.get('seenIntro', false);
-        wait = await this.audio.say(seen ? 'ident' : 'intro') || 0; store.set('seenIntro', true);
-        wait = Math.min(wait, seen ? 4 : 30);
-      } else wait = Math.min(4, await this.audio.say(n === 1 ? 'final_round' : 'round_start') || 0);
-      this.banner(n === 1 ? 'THE FINAL<small>2 cars · 1 space</small>' : `ROUND ${this.round}<small>${alive.length} cars · ${n} space${n > 1 ? 's' : ''}</small>`, '', 2.2);
-      this._roundT = this.after(() => this.countdown(), Math.max(1800, wait * 1000 * (first ? .9 : .6)));
-    };
-    go();
+    const label = n === 1 ? 'THE FINAL<small>2 cars · 1 space</small>' : `ROUND ${this.round}<small>${alive.length} cars · ${n} space${n > 1 ? 's' : ''}</small>`;
+    if (!first) { // no countdown after round 1: the music simply starts again
+      this.banner(label, '', 1.6);
+      this.after(() => this.audio.say(n === 1 ? 'final_round' : 'round_start', { interrupt: false, priority: 1 }), 300);
+      this.startMusic();
+      return;
+    }
+    this.state = 'countdown'; this.cdStarted = false;
+    this.setPhase('GET READY', '');
+    // first run: one short line, then 3-2-1 (no 16 s monologue)
+    const seen = store.get('seenIntro', false); store.set('seenIntro', true);
+    this.banner(label, '', 1.6);
+    this.ticker('sub', SUBS.intro, 3000);
+    this.introSkip = true; $('skipHint').classList.remove('hidden');
+    this._roundT = this.after(() => this.countdown(), seen ? 700 : 1400);
   }
   skipIntro() {
     if (!this.introSkip) return; this.introSkip = false; $('skipHint').classList.add('hidden');
@@ -572,12 +616,12 @@ class Game {
   countdown() {
     if (this.state !== 'countdown' || this.cdStarted) return;
     this.cdStarted = true; this.introSkip = false; $('skipHint').classList.add('hidden');
-    let k = 3; const tickMs = this.round === 1 ? 800 : 650;
+    let k = 3; const tickMs = 650;
     const tick = () => {
       if (this.state !== 'countdown') return;
       if (this.paused) { this._roundT = this.after(tick, 300); return; }
       const voice = this.round === 1 && this.audio.has('count_go');
-      if (k > 0) { this.banner(String(k), '', .8); voice ? this.audio.say('count_' + k, { priority: 3 }) : this.audio.sfx('countdown_beep'); k--; this._roundT = this.after(tick, tickMs); }
+      if (k > 0) { this.banner(String(k), '', .7); voice ? this.audio.say('count_' + k, { priority: 3 }) : this.audio.sfx('countdown_beep'); k--; this._roundT = this.after(tick, tickMs); }
       else { this.banner('DRIVE!', 'grn', .9); voice ? this.audio.say('count_go', { priority: 3 }) : this.audio.sfx('go_beep'); this.startMusic(); }
     };
     tick();
@@ -588,18 +632,20 @@ class Game {
     const t = list.length ? list[this.trackOrder[(this.round - 1) % list.length]] : null;
     this.audio.playMusic(t, { offset: t ? rand(0, t.startMax || 0) : 0, vol: .85 });
     $('np').textContent = t ? `${t.title} – ${t.artist}` : 'Kerbside FM'; $('eq').classList.remove('off'); $('onair').classList.remove('off');
-    // pacing: 12-18 s first time, then 8-15 s getting shorter as the rounds go on
-    this.musicLeft = this.round === 1 ? rand(12, 18) : rand(8, Math.max(9.5, 16 - this.round));
-    this.musicT = 0; this.coinT = 0; this.faking = false;
+    // pacing: 18-23 s first time (learn to drive), then 16-22 s (never predictable); 5 rounds come to ~3 min
+    const fin = this.alive().length <= 2;
+    this.musicLeft = this.round === 1 ? rand(18, 23) : fin ? rand(17, 23) : rand(16, 22);
+    this.musicT = 0; this.coinT = 0; this.faking = false; this.anchorT = 0;
     this.fakeIn = this.round >= 3 && Math.random() < .22 ? rand(2.5, Math.max(3, this.musicLeft - 2.5)) : -1; // "only joking!"
     this.setPhase('KEEP DRIVING', '');
     this.chatterAt = this.musicLeft > 13 && this.fakeIn < 0 && Math.random() < .45 ? rand(3, 5) : -1;
-    // hazards from round 2
-    if (this.round >= 2 && this.bays.length > 1 && Math.random() < .65) this.spawnHazard(Math.random() < .55 ? 'bin' : 'van');
-    this.events.planRound(); // 1-2 random events this round
+    // at most ONE thing happens per round (none in round 1, the tutorial): a random event, or a bin/van hazard
+    this.hazardKind = this.round >= 2 && Math.random() < .16 ? (Math.random() < .5 ? 'bin' : 'van') : null;
+    if (this.hazardKind === 'van') this.spawnHazard('van');
+    this.events.planRound(!this.hazardKind);
   }
   stopMusic() {
-    this.state = 'scramble'; this.timer = SCRAMBLE_T; this._shownT = null; this.faking = false; this.scrT = 0; this.scrReal = performance.now();
+    this.state = 'scramble'; this.timer = SCRAMBLE_T + (this.round === 1 ? 2 : 0); this._shownT = null; this.faking = false; this.scrT = 0; this.scrFill = null; this.scrReal = performance.now();
     if (!this.player || this.player.state === 'out') { this.timer = WATCH_T; $('bFF').classList.toggle('hidden', !this.watching); }
     this.audio.stopMusic(); this.audio.sfx('record_scratch', { vol: 1 });
     this.slowT = SLOWMO_T; this.shake = Math.max(this.shake || 0, .5);
@@ -607,11 +653,16 @@ class Game {
     this.after(() => this.audio.say('music_stopped_big', { priority: 3 }), 200);
     $('np').textContent = '— music stopped —'; $('eq').classList.add('off'); $('onair').classList.add('off');
     this.banner('MUSIC STOPPED!<small>PARK! PARK! PARK!</small>', 'grn long', 1.5); this.setPhase('PARK NOW!', 'park');
-    for (const b of this.bays) this.bayObjs[this.bays.indexOf(b)].cones.forEach(c => this.fx.poof(b.x, b.y, 1.2, 0xffffff, 10));
+    this.events.preScramble(); // bad music-phase events pack up: the scramble is a clean race
+    // the chairs appear: n spaces near the pack (residents pull out of them in a puff)
+    this.bays = this.chooseBays(this.alive().length - 1);
+    this.residents.setOpen(new Set(this.bays.map(b => b.id)));
+    for (const b of this.bays) { this.fx.poof(b.x, b.y, 2.2, 0xffffff, 16); this.fx.poof(b.x, b.y, 1.2, 0x36ff8f, 10); }
+    if (this.hazardKind === 'bin') this.spawnHazard('bin');
     this.toys.clearCoins(); this.combo = 0; this._lastMult = 1; $('combo').classList.add('hidden');
     this.showBays();
-    for (const c of this.cars) if (c.ai && c.state === 'drive') { c.ai.react = rand(...c.ai.p.react) * (this.aggro ? .6 : 1); c.ai.pending = true; }
-    this.events.onScramble(); // campervan's secret space appears now; maybe a scramble event later
+    for (const c of this.cars) if (c.ai && c.state === 'drive') { c.ai.anchor = null; c.ai.react = rand(...c.ai.p.react) * (this.aggro ? .6 : 1); c.ai.pending = true; }
+    this.events.onScramble(); // campervan's secret space appears now; maybe a (good) scramble event later
   }
   fakeOut() { // record scratch... then "only joking!"
     this.faking = true; this.audio.el?.pause(); this.audio.sfx('record_scratch', { vol: 1 });
@@ -630,8 +681,8 @@ class Game {
     const pr = this.world.project(c.x, c.y);
     let best = null;
     for (const b of free) {
-      const r = this.world.route(pr, c.h, b.e, b.s); if (!r) continue;
-      let cost = r.cost + rand(0, 25);
+      const r = this.world.route(pr, c.ai.routeH(pr), b.e, b.s); if (!r) continue;
+      let cost = r.cost + rand(0, 18) + (b.blockedByBin ? 10 : 0); // a bin in the bay: worth ramming if it's close
       for (const o of this.cars) if (o !== c && o.ai?.target === b) cost += 18; // someone's already heading there
       if (this.player && this.player.state === 'drive') { const dp = Math.hypot(this.player.x - b.x, this.player.y - b.y); if (dp < 12) cost += 10; }
       if (c.huntT > 0 && b === this.playerTarget) cost -= 80; // WhatsApp: race the player for their space
@@ -643,15 +694,16 @@ class Game {
 
   // ------------------------------------------------------------------ hazards
   spawnHazard(kind) {
-    if (kind === 'bin') {
-      const b = pick(this.bays); if (!b) return;
+    if (kind === 'bin') { // a wheelie bin in one of the spaces: the bay glows red with a bin badge until someone rams it out
+      const b = pick(this.bays.filter(b => !b.taken && !b.reservedFor)); if (!b) return;
       const obj = this.garage.prop('wheelie_bin', pick(['green', 'royal_blue', 'black', 'brown']));
       this.scene.add(obj);
       this.bin = { obj, x: b.x + Math.cos(b.h) * .6, y: b.y + Math.sin(b.h) * .6, vx: 0, vy: 0, z: 0, vz: 0, rot: 0, fly: false, bay: b, t: 0 };
-      b.blockedByBin = true;
-      this.after(() => this.audio.say('hazard_bin', { interrupt: false }), 2500);
+      b.blockedByBin = true; this.showBays();
+      this.after(() => { if (this.state === 'scramble') this.juice.pop(b.x, b.y, 'BIN! RAM IT!', 'neg', 3.5, 1.4); }, 450);
+      this.after(() => this.audio.say('hazard_bin', { interrupt: false }), 1800);
     } else {
-      const cand = this.world.edges.filter(e => !e.deadEnd && e.len > 60 && !this.bays.some(b => b.e === e) && !this.alive().some(c => { const m = this.world.pointAt(e, e.len / 2); return Math.hypot(c.x - m.x, c.y - m.y) < 25; }));
+      const cand = this.world.edges.filter(e => !e.deadEnd && e.len > 60 && !this.world.blocked.has(e.i) && !this.alive().some(c => this.world.project(c.x, c.y).e === e) && !this.alive().some(c => { const m = this.world.pointAt(e, e.len / 2); return Math.hypot(c.x - m.x, c.y - m.y) < 25; }));
       if (!cand.length) return;
       const e = pick(cand), s = e.len / 2, p = this.world.pointAt(e, s);
       const obj = this.garage.prop('delivery_van', 'red'); this.scene.add(obj);
@@ -659,14 +711,14 @@ class Game {
       const lights = this.vanLight; lights.position.set(p.x, 2.5, -p.y);
       const L = 3.25 * K, r = 1.15, circles = [-1, 0, 1].map(k => ({ x: p.x + p.tx * k * (L / 2 - r), y: p.y + p.ty * k * (L / 2 - r), r }));
       this.van = { obj, lights, e, x: p.x, y: p.y, circles };
-      this.world.blocked.add(e.i);
+      this.world.blocked.add(e.i); (this.world.blockAt ||= new Map()).set(e.i, s);
       for (const c of this.cars) if (c.ai) c.ai.repath();
       this.after(() => this.audio.say('hazard_van', { interrupt: false }), 1500);
     }
   }
   removeHazards() {
     if (this.bin) { this.scene.remove(this.bin.obj); if (this.bin.bay) this.bin.bay.blockedByBin = false; this.bin = null; }
-    if (this.van) { this.scene.remove(this.van.obj); this.van.lights.intensity = 0; this.world.blocked.delete(this.van.e.i); this.van = null; }
+    if (this.van) { this.scene.remove(this.van.obj); this.van.lights.intensity = 0; this.world.blocked.delete(this.van.e.i); this.world.blockAt?.delete(this.van.e.i); this.van = null; }
     this.events?.endRound();
   }
 
@@ -683,6 +735,14 @@ class Game {
       this.musicLeft -= dt; this.musicT += dt;
       if (this.chatterAt > 0 && (this.chatterAt -= dt) <= 0) { this.chatterAt = -1; this.audio.say('chatter', { interrupt: false, priority: 0 }); }
       if (this.fakeIn > 0 && this.musicT >= this.fakeIn) { this.fakeIn = -1; this.fakeOut(); }
+      if ((this.anchorT -= dt) <= 0) { // keep the pack within ~60-80 m of the player (closer jams the scramble)
+        this.anchorT = 1.2; const P = this.player && this.player.state === 'drive' && !this.watching ? this.player : null;
+        for (const c of this.cars) if (c.ai && c.state === 'drive') {
+          c.ai.anchor = P;
+          if (P && c.ai.mode === 'cruise' && Math.hypot(P.x - c.x, P.y - c.y) > 62 && !(c.ai.homeT > 0)) { c.ai.homeT = 2.4; c.ai.repath(); }
+          if (c.ai.homeT > 0) c.ai.homeT -= 1.2;
+        }
+      }
       if (this.musicLeft <= 0) this.stopMusic();
       else if ((this.coinT += dt) > 2.5) { // keep a few coin lines ahead of the player
         this.coinT = 0; const P = this.player;
@@ -691,6 +751,7 @@ class Game {
     }
     if (st === 'scramble') {
       this.timer -= dt; this.scrT += dt;
+      if (this.scrT > 3 && (this.reseatT = (this.reseatT || 0) - dt) <= 0) { this.reseatT = 1; this.reseat(); } // stranded space check
       const sec = Math.max(0, Math.ceil(this.timer));
       if (sec !== this._shownT) {
         this._shownT = sec; const ps = this.player?.state;
@@ -716,14 +777,15 @@ class Game {
     }
     if (st === 'music' || st === 'scramble') this.events.update(dt); // random events: NPCs move before collisions
     this.collide(dt);
+    if (st === 'music' || st === 'scramble') this.unwedge(dt);
     // keep-moving rule & claims
     for (const c of this.cars) {
       if (c.state !== 'drive') continue;
       if (st === 'music' && c.isPlayer && !c.ai) {
         c.still = Math.abs(c.speed) < 1.2 && !(c.clampT > 0) ? c.still + dt : 0;
-        $('warn').classList.toggle('hidden', c.still < 2);
-        if (c.still > 2 && !this.warned) { this.warned = true; this.audio.say(Math.random() < .5 ? 'cheat' : 'hazard_warden', { interrupt: false }); }
-        if (c.still > 4) { // the warden fines you (a fun penalty, not a lecture)
+        $('warn').classList.toggle('hidden', c.still < (this.round > 1 ? 2 : 3));
+        if (c.still > 2 && !this.warned && this.round > 1) { this.warned = true; this.audio.say(Math.random() < .5 ? 'cheat' : 'hazard_warden', { interrupt: false }); }
+        if (c.still > 4 && this.round > 1) { // the warden fines you (a fun penalty, not a lecture; round 1 is the tutorial)
           c.still = 0; this.stats.fines++; this.audio.sfx('whistle_warden');
           this.addScore(-WARDEN_FINE, c.x, c.y, 'WARDEN FINE!'); this.banner('FINED!<small>Keep moving!</small>', 'red', 1.2);
         }
@@ -778,6 +840,8 @@ class Game {
       if (aim && d < vd) { vd = d; victim = o; }
     }
     const rev = c.speed < -.8, slide = !!(c.drift || c.driftT > 0 || c.slide > 2);
+    if (b.blockedByBin && this.bin && this.bin.bay === b) { this.fx.poof(this.bin.x, this.bin.y, 1, 0x7a6a50, 12); this.scene.remove(this.bin.obj); this.bin = null; b.blockedByBin = false; }
+    c.swing = null; c.ghostT = 0;
     b.taken = c; c.bay = b; c.state = 'parking'; c.parkT = 0; this.events.onClaim(c, b);
     c.parkDur = forced ? Math.min(.9, SNAP_T + Math.hypot(b.x - c.x, b.y - c.y) / 60) : SNAP_T;
     c.from = { x: c.x, y: c.y, h: c.h };
@@ -798,11 +862,39 @@ class Game {
     }
     this.renderRivals();
     $('countLbl').textContent = left ? `${left} space${left > 1 ? 's' : ''} left!` : 'All spaces gone!';
-    if (left === 1) this.timer = Math.min(this.timer, LAST_SPACE_T);
-    if (!left) this.after(() => this.resolve(), 600);
+    if (left === 1 && !forced) this.timer = Math.min(this.timer, LAST_SPACE_T);
+    if (!left) { this.scrFill = this.scrT; this.after(() => this.resolve(), 600); }
+    else if (!forced && this.state === 'scramble') this.reseat();
+  }
+  // Steals cascade: after one, a free space can end up stranded far from everyone still driving while they have nothing in
+  // reach (a guaranteed timeout and a mass elimination). Then that space "moves": a resident pulls out somewhere fair instead.
+  reseat() {
+    const W = this.world, un = this.cars.filter(c => c.state === 'drive'); if (!un.length || this.timer < 2.5) return;
+    const memo = new Map(), rd = (c, b) => { const k = c.name + ':' + b.id; let v = memo.get(k); if (v === undefined) { const r = W.route(W.project(c.x, c.y), c.h, b.e, b.s); v = r ? r.cost : 1e9; memo.set(k, v); } return v; };
+    const free = this.bays.filter(b => !b.taken), R = 55;
+    const far = un.filter(c => free.every(b => rd(c, b) > R || (b.reservedFor && b.reservedFor !== c)));
+    const orphan = free.find(b => !b.reservedFor && !b.blockedByBin && un.every(c => rd(c, b) > R));
+    if (!far.length || !orphan) return;
+    let best = null, bs = 1e9;
+    for (const s of W.slots) {
+      if (W.blocked.has(s.e.i) || this.bays.some(b => b.id === s.id || Math.hypot(b.x - s.x, b.y - s.y) < 13) || this.cars.some(c => Math.hypot(c.x - s.x, c.y - s.y) < 12) || !this.events.slotClear(s)) continue;
+      if (far.every(c => Math.abs(c.x - s.x) + Math.abs(c.y - s.y) > 90)) continue;
+      const ds = far.map(c => rd(c, s)); if (Math.min(...ds) > 50) continue;
+      const sc = Math.max(...ds.map(d => Math.abs(d - SPACE_IDEAL))) + (Math.max(...ds) - Math.min(...ds)) * 1.2 + Math.random() * 6;
+      if (sc < bs) { bs = sc; best = s; }
+    }
+    if (!best) return;
+    const nb = { ...best, slot: best, taken: null }, i = this.bays.indexOf(orphan);
+    this.bays[i] = nb; this.stats.reseats = (this.stats.reseats || 0) + 1;
+    this.residents.setOpen(new Set(this.bays.map(b => b.id)));
+    this.fx.poof(orphan.x, orphan.y, 1.6, 0xffffff, 10); this.fx.poof(nb.x, nb.y, 2.2, 0xffffff, 16); this.fx.poof(nb.x, nb.y, 1.2, 0x36ff8f, 10);
+    this.showBays();
+    if (this.player?.state === 'drive' && Math.hypot(this.player.x - nb.x, this.player.y - nb.y) < 70) this.juice.pop(nb.x, nb.y, 'SPACE!', 'big', 2.5, 1.2);
+    for (const c of un) if (c.ai && (c.ai.target === orphan || far.includes(c))) { c.ai.pickCd = 0; this.aiPick(c); }
   }
   playerParked(c, b, o) {
     if (!o.forced) this._parkedAt = performance.now();
+    this._parkReal = performance.now(); // the camera holds on you for CINE_HOLD before cutting to the fight
     this.timer = Math.min(this.timer, PARKED_CLAMP_T); // issue 3: never wait long once you're in
     const lines = [], styles = [];
     const add = (key, name, pts) => { lines.push([name, pts]); styles.push(key); };
@@ -817,7 +909,7 @@ class Game {
       if (o.spd > 5.5) add('speed', 'HOT ENTRY', Math.round(o.spd * 2) * 10);
     }
     const pts = lines.reduce((s, l) => s + l[1], 0);
-    this.addScore(pts); // the style stack shows the points
+    this.addScore(pts, null, null, '', '', 'parks'); // the style stack shows the points
     this.juice.styles(lines);
     lines.forEach((_, i) => this.after(() => this.audio.sfx('style_bonus', { vol: .6, rate: 1 + i * .12 }), 150 + i * 220));
     this.audio.sfx('park_ding');
@@ -843,18 +935,21 @@ class Game {
   }
   resolve() {
     if (this.state !== 'scramble') return;
-    // time's up: the closest unparked cars take whatever spaces are left; whoever's still driving is out
-    const free = this.bays.filter(b => !b.taken && !b.blockedByBin), un = this.cars.filter(c => c.state === 'drive');
-    const forced = Math.min(free.length, un.length);
+    // time's up: no free pass. Only cars right next to a free space (GRACE_R) squeeze in; everyone else still driving is out
+    const free = () => this.bays.filter(b => !b.taken), un = () => this.cars.filter(c => c.state === 'drive');
+    let forced = 0; const grace = [];
+    for (const b of free()) for (const c of un()) { const d = Math.hypot(c.x - b.x, c.y - b.y); if (d <= GRACE_R) grace.push([d, b, c]); }
+    grace.sort((a, b) => a[0] - b[0]);
+    for (const [, b, c] of grace) if (!b.taken && c.state === 'drive' && !(b.reservedFor && b.reservedFor !== c)) { this.claim(c, b, true); forced++; }
+    // never end with nobody left: if not a single car got in, the one nearest a space squeaks it
+    if (!this.cars.some(c => c.state === 'parked' || c.state === 'parking')) {
+      let best = null;
+      for (const b of free()) for (const c of un()) { const d = Math.hypot(c.x - b.x, c.y - b.y); if (!best || d < best[0]) best = [d, b, c]; }
+      if (best) { best[1].reservedFor = null; this.claim(best[2], best[1], true); forced++; }
+    }
     this.metrics.scr = this.metrics.scr || [];
     if (this.metrics.scr.length > 200) this.metrics.scr.shift();
-    this.metrics.scr.push({ r: this.round, sim: +this.scrT.toFixed(1), real: +((performance.now() - this.scrReal) / 1000).toFixed(1), forced, pState: this.player?.state });
-    if (free.length && un.length) {
-      const pairs = [];
-      for (const b of free) for (const c of un) pairs.push([Math.hypot(c.x - b.x, c.y - b.y), b, c]);
-      pairs.sort((a, b) => a[0] - b[0]);
-      for (const [, b, c] of pairs) if (!b.taken && c.state === 'drive' && !(b.reservedFor && b.reservedFor !== c)) this.claim(c, b, true);
-    }
+    this.metrics.scr.push({ r: this.round, sim: +this.scrT.toFixed(1), real: +((performance.now() - this.scrReal) / 1000).toFixed(1), forced, timeout: this.timer <= 0, pState: this.player?.state });
     this.events.endRound(); // unblock streets, clear AI flags (potholes stay)
     this.state = 'resolve';
     if (this._parkedAt) { this.metrics.parkToResolve.push((performance.now() - this._parkedAt) / 1000); this._parkedAt = 0; }
@@ -862,25 +957,26 @@ class Game {
     $('bFF').classList.add('hidden');
     const losers = this.cars.filter(c => c.state === 'drive');
     for (const c of losers) {
-      c.state = 'out'; c.outT = 0; c.ai && (c.ai.target = null); c.item = null; this.fx.poof(c.x, c.y, 2, 0xffffff, 20);
+      c.state = 'out'; c.outT = 0; c.ai && (c.ai.target = null); c.item = null; c.swing = null; c.ghostT = 0; this.fx.poof(c.x, c.y, 2, 0xffffff, 20);
       if (!c.isPlayer) this.juice.bubble(c, rivalLine(c.name, 'out'), 2.4);
     }
-    this.audio.sfx('eliminated');
+    this._loser = losers.find(c => !c.isPlayer) || null;
+    if (losers.length) this.audio.sfx('eliminated');
     this.renderRivals();
     const pOut = losers.includes(this.player);
     if (pOut) {
       this.audio.engineSet(0, false); this.updateItemBtn();
       this.banner('NO SPACE!<small>Off to the Park &amp; Ride</small>', 'red', 2.6); this.setPhase('YOU\'RE OUT', 'out');
-      this.after(() => this.audio.say('player_out', { priority: 3 }), 500);
+      this.after(() => this.audio.say('player_out', { priority: 3 }), 400);
       this.stats.place = this.alive().length + 1;
       pev('eliminated', { round: this.round });
     } else if (losers.length) {
       const names = losers.map(c => c.name).join(' & ');
-      this.banner(`${names.toUpperCase()}<small>is off to the Park &amp; Ride</small>`, 'red', 2.4);
-      this.after(() => this.audio.say('rival_out', { priority: 2 }), 500);
+      this.banner(`${names.toUpperCase()}<small>${losers.length > 1 ? 'are' : 'is'} off to the Park &amp; Ride</small>`, 'red', 1.6);
+      this.after(() => this.audio.say('rival_out', { priority: 2 }), 300);
     }
     if (!pOut && this.player && this.player.state !== 'out' && !this.watching) {
-      this.stats.rounds++; this.addScore(SURVIVE_PTS, this.player.x, this.player.y, 'SURVIVED');
+      this.stats.rounds++; this.addScore(SURVIVE_PTS + SURVIVE_STEP * (this.round - 1), this.player.x, this.player.y, 'SURVIVED', '', 'survive');
       pev('round_survived', { round: this.round });
     }
     const alive = this.alive();
@@ -889,7 +985,7 @@ class Game {
       if (pOut && !this.watching) { this.endGame(false); return; }
       if (alive.length <= 1) { this.finish(alive[0]); return; }
       this.nextRound();
-    }, 3000);
+    }, pOut && !this.watching ? OUT_HOLD : RESOLVE_HOLD);
   }
   finish(winner) {
     this.state = 'over';
@@ -899,7 +995,7 @@ class Game {
       this.after(() => this.audio.say('win', { priority: 3 }), 900);
       this.fx.confetti(winner.x, winner.y);
       store.set('wins', store.get('wins', 0) + 1);
-      this.stats.place = 1; this.addScore(WIN_PTS, winner.x, winner.y, 'WINNER!', 'big');
+      this.stats.place = 1; this.addScore(WIN_PTS, winner.x, winner.y, 'WINNER!', 'big', 'win');
     }
     this.after(() => this.endGame(won, winner), won ? 2600 : 800);
   }
@@ -908,7 +1004,7 @@ class Game {
     if (!won && !winner) { this.after(() => this.audio.say('game_over', { interrupt: false }), 2500); this.audio.playMusic(this.audio.track('lose', 0), { vol: .8 }); }
     // ---- results (Agent P): bank the game with progress (idempotent per game) and animate the results
     const n = this.cars.length, place = won ? 1 : this.stats.place || 1;
-    const summary = progress.event('game_end', { gid: this.gen, won: !!won, round: this.round, place, score: this.score, coins: this.coinsThisGame, carId: PLAYER_CARS[this.pickIdx]?.id, stats: { ...this.stats } });
+    const summary = progress.event('game_end', { gid: this.gen, won: !!won, round: this.round, place, score: this.score, coins: this.coinsThisGame, breakdown: { ...this.pts }, carId: PLAYER_CARS[this.pickIdx]?.id, stats: { ...this.stats } });
     if (summary) this.meta.showResults(summary, { won, winner, place, n });
     $('bWatch').classList.toggle('hidden', !!(won || winner) || this.alive().length < 2);
     this.show('result');
@@ -932,7 +1028,7 @@ class Game {
           b.fly = true; const sp = Math.hypot(c.vx, c.vy);
           b.vx = c.vx * 1.3 + (b.x - q.x) * 2; b.vy = c.vy * 1.3 + (b.y - q.y) * 2; b.vz = 5 + sp * .4;
           this.audio.sfx('bin_crash'); this.fx.poof(b.x, b.y, .8, 0x7a6a50, 14);
-          if (b.bay) { b.bay.blockedByBin = false; b.bay = null; }
+          if (b.bay) { b.bay.blockedByBin = false; b.bay = null; this.showBays(); if (this.state === 'scramble') this.juice.pop(b.x, b.y, 'BIN BOWLED!', 'hit', 3, 1.1); }
           if (c.isPlayer && Math.random() < .5) this.audio.say('bump', { interrupt: false });
           break;
         } else if (d < q.r + .5) { const n = (q.r + .5 - d) / (d || 1); b.x += (b.x - q.x) * n; b.y += (b.y - q.y) * n; }
@@ -985,6 +1081,7 @@ class Game {
     for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
       const a = cars[i], b = cars[j];
       if (Math.abs(a.x - b.x) > 7 || Math.abs(a.y - b.y) > 7) continue;
+      if ((a.ghostT > 0 && a.ghostWith === b) || (b.ghostT > 0 && b.ghostWith === a)) continue; // wedged: ghosting through
       const ma = a.state === 'drive' ? a.mass * (a.immuneT > 0 ? 5 : 1) : 1e3, mb = b.state === 'drive' ? b.mass * (b.immuneT > 0 ? 5 : 1) : 1e3; // permit: rivals bounce off
       if (ma >= 1e3 && mb >= 1e3) continue;
       for (const p of a.circles()) for (const q of b.circles()) {
@@ -1002,6 +1099,29 @@ class Game {
         }
       }
     }
+  }
+  // Two driving cars stuck together (both under 1 m/s for 0.8 s, nose to nose) ghost through each other: at least 0.5 s,
+  // longer while they still overlap (max 2.5 s). The AI ignores its ghost partner in its "car in front" check.
+  unwedge(dt) {
+    const W = this._wedge ||= new Map(), cars = this.cars, seen = this._wseen ||= new Set(); seen.clear();
+    for (const c of cars) {
+      if (!(c.ghostT > 0)) continue;
+      c.ghostT -= dt; c.ghostTot += dt; const o = c.ghostWith;
+      if (o && c.ghostTot < 2.5 && c.state === 'drive' && o.state === 'drive' && Math.hypot(o.x - c.x, o.y - c.y) < (o.L + c.L) / 2 + .2) c.ghostT = Math.max(c.ghostT, .12);
+      if (c.ghostT <= 0) { c.ghostT = 0; c.ghostWith = null; }
+    }
+    for (let i = 0; i < cars.length; i++) {
+      const a = cars[i]; if (a.state !== 'drive' || a.ghostT > 0) continue;
+      for (let j = i + 1; j < cars.length; j++) {
+        const b = cars[j]; if (b.state !== 'drive' || b.ghostT > 0) continue;
+        const dx = b.x - a.x, dy = b.y - a.y; if (Math.abs(dx) > 8 || Math.abs(dy) > 8) continue;
+        if (Math.hypot(dx, dy) > (a.L + b.L) / 2 + 1.2 || Math.abs(a.speed) > 1 || Math.abs(b.speed) > 1 || (a.holdT > 0 && b.holdT > 0)) continue;
+        const k = i * 64 + j; seen.add(k); const t = (W.get(k) || 0) + dt;
+        if (t > .8) { W.delete(k); a.ghostT = b.ghostT = .5; a.ghostTot = b.ghostTot = 0; a.ghostWith = b; b.ghostWith = a; if (this.stats) this.stats.ghosts = (this.stats.ghosts || 0) + 1; }
+        else W.set(k, t);
+      }
+    }
+    for (const k of W.keys()) if (!seen.has(k)) W.delete(k);
   }
   impact(c, other, speed, x, y) {
     if (speed < 2.5) return;
@@ -1032,12 +1152,15 @@ class Game {
     for (const q of this.toys.cones) { q.on = false; q.o.visible = false; }
     for (const c of this.cars) { if (c.clampObj) { this.toys.freeClamp(c.clampObj); c.clampObj = null; } }
     this.toys.alarms.length = 0;
-    this.stopFF(); this._parkedAt = 0; this.playerTarget = null; this.slowT = 0; this._cfBay = null;
+    this.stopFF(); this._parkedAt = 0; this.playerTarget = null; this.slowT = 0; this._cfBay = null; this._parkReal = 0; this._loser = null;
+    if (this._cfs) this._cfs.on = false;
   }
   distToPlayer(c) { const P = this.player; return P && P.state !== 'out' ? Math.hypot(c.x - P.x, c.y - P.y) : 40; }
-  addScore(n, x, y, label = '', cls = '') {
+  // cat: where the points came from, for the results breakdown (parks | survive | win | coins | stunts | fines)
+  addScore(n, x, y, label = '', cls = '', cat = null) {
     if (!this.player || !this.stats) return;
     this.score = Math.max(0, (this.score || 0) + n);
+    if (this.pts) { const k = cat || (n < 0 ? 'fines' : 'stunts'); this.pts[k] = (this.pts[k] || 0) + n; }
     if (x != null) this.juice.pop(x, y, label ? `${label} ${n > 0 ? '+' : ''}${n}` : `${n > 0 ? '+' : ''}${n}`, cls || (n < 0 ? 'neg' : ''));
   }
   coinTick(dt) {
@@ -1050,7 +1173,7 @@ class Game {
     const mult = Math.min(5, 1 + Math.floor((this.combo - 1) / 5));
     const em = this.events.coinMul; // market day: coins worth double
     this.coinsThisGame += got * em; this.stats.coins += got;
-    this.addScore(10 * mult * got * em, this.toys.lastX, this.toys.lastY, '', 'coin');
+    this.addScore(COIN_PTS * mult * got * em, this.toys.lastX, this.toys.lastY, '', 'coin', 'coins'); // coins are the wallet, not the score
     this.fx.sparkle(this.toys.lastX, this.toys.lastY);
     this.audio.sfx('coin', { vol: .7, rate: 1 + Math.min(.7, this.combo * .035) });
     $('coinsLbl').textContent = '£' + this.coinsThisGame;
@@ -1153,7 +1276,7 @@ class Game {
       this.banner('CLAMPED!', 'red', 1.3); this.audio.say('player_clamped', { priority: 2 }); this.shake = 1; this.noteRival('clamped', src); // UI
       this.juice.bubble(src, rivalLine(src.name, 'steal'), 1.8);
     } else this.juice.bubble(o, rivalLine(o.name, 'clamped'));
-    if (src === this.player) { this.addScore(150, o.x, o.y, 'CLAMPED!', 'hit'); pev('item_hit', { item: 'clamp' }); this.stats.itemHits++; }
+    if (src === this.player) { this.addScore(HIT_PTS.clamp, o.x, o.y, 'CLAMPED!', 'hit'); pev('item_hit', { item: 'clamp' }); this.stats.itemHits++; }
   }
   blastAlarm(c) {
     const mine = c === this.player;
@@ -1167,7 +1290,7 @@ class Game {
       o.vx += nx * (5 + 11 * k); o.vy += ny * (5 + 11 * k); o.jump = .4;
       this.spinOut(o, .6 + k * .5);
       if (o === this.player) this.shake = 1; else if (Math.random() < .6) this.juice.bubble(o, rivalLine(o.name, 'hit'), 1.8);
-      if (mine) { this.addScore(100, o.x, o.y, 'BLASTED!', 'hit'); pev('item_hit', { item: 'alarm' }); this.stats.itemHits++; }
+      if (mine) { this.addScore(HIT_PTS.alarm, o.x, o.y, 'BLASTED!', 'hit'); pev('item_hit', { item: 'alarm' }); this.stats.itemHits++; }
     }
     let n = 0;
     for (const a of this.residents.assign) {
@@ -1175,14 +1298,14 @@ class Game {
       if (Math.abs(a.sl.x - c.x) > 14 || Math.abs(a.sl.y - c.y) > 14 || Math.hypot(a.sl.x - c.x, a.sl.y - c.y) > 14) continue;
       if (this.residentAlarm(a, mine, false)) n++;
     }
-    if (mine && n) this.addScore(50 * n, c.x, c.y, n > 1 ? `${n} CAR ALARMS!` : 'CAR ALARM!', 'hit');
+    if (mine && n) this.addScore(HIT_PTS.resAlarm * n, c.x, c.y, n > 1 ? `${n} CAR ALARMS!` : 'CAR ALARM!', 'hit');
   }
   residentAlarm(a, byPlayer, pop = true) {
     const sx = a.sl.x + Math.cos(a.sl.h) * a.shift, sy = a.sl.y + Math.sin(a.sl.h) * a.shift;
     if (!this.toys.startAlarm(sx, sy, a.h, a.L, a.W, 3.2, a)) return false;
     const now = performance.now();
     if (!this._alarmSfx || now - this._alarmSfx > 600) { this._alarmSfx = now; this.audio.sfx('car_alarm', { vol: byPlayer ? .6 : Math.max(0, .45 - Math.hypot(sx - (this.player?.x ?? 1e4), sy - (this.player?.y ?? 1e4)) / 80) }); }
-    if (byPlayer) { this.stats.alarms++; pev('alarm'); if (pop) this.addScore(50, sx, sy, 'CAR ALARM!', 'hit'); }
+    if (byPlayer) { this.stats.alarms++; pev('alarm'); if (pop) this.addScore(HIT_PTS.resAlarm, sx, sy, 'CAR ALARM!', 'hit'); }
     return true;
   }
   dropCones(c) {
@@ -1219,7 +1342,7 @@ class Game {
     this.fx.poof(q.x, q.y, .6, 0xff7a1a, 8);
     if (c === this.player) this.shake = Math.max(this.shake || 0, .7);
     else if (Math.random() < .5) this.juice.bubble(c, rivalLine(c.name, 'hit'), 1.8);
-    if (q.owner === this.player && c !== this.player) { this.addScore(100, c.x, c.y, 'CONED!', 'hit'); pev('item_hit', { item: 'cones' }); this.stats.itemHits++; }
+    if (q.owner === this.player && c !== this.player) { this.addScore(HIT_PTS.cones, c.x, c.y, 'CONED!', 'hit'); pev('item_hit', { item: 'cones' }); this.stats.itemHits++; }
   }
   spinOut(c, secs) {
     if (c.immuneT > 0) return; // residents' permit
@@ -1267,7 +1390,7 @@ class Game {
         c.boostMul = c.boostT > 0 ? Math.max(c.boostMul, mul) : mul; c.boostT = Math.max(c.boostT, big ? 1.1 : .6);
         this.audio.sfx('boost', { vol: .7, rate: big ? 1.1 : 1 });
         this.juice.pop(c.x, c.y, big ? 'SUPER MINI-TURBO!' : 'MINI-TURBO!', big ? 'turbo big' : 'turbo', 3, 1);
-        this.addScore(big ? 50 : 20); this.stats.drifts++;
+        this.addScore(DRIFT_PTS[big ? 1 : 0]); this.stats.drifts++;
         pev('drift', { secs: Math.round(s * 100) / 100 });
       }
     }
@@ -1275,12 +1398,14 @@ class Game {
   emitEnd(won, quit = false) {
     if (this._ended || !this.stats) return; this._ended = true;
     const place = won ? 1 : this.stats.place || this.alive().length + (this.player?.state === 'out' ? 1 : 0);
-    pev('game_end', { gid: this.gen, won: !!won, quit, round: this.round, score: this.score, coins: this.coinsThisGame, carId: PLAYER_CARS[this.pickIdx]?.id, stats: { ...this.stats, place, secs: Math.round((performance.now() - this.stats.start) / 1000) } });
+    pev('game_end', { gid: this.gen, won: !!won, quit, round: this.round, score: this.score, coins: this.coinsThisGame, breakdown: { ...this.pts }, carId: PLAYER_CARS[this.pickIdx]?.id, stats: { ...this.stats, place, secs: Math.round((performance.now() - this.stats.start) / 1000) } });
   }
   endGame(won, winner) { this.emitEnd(won); this.gameOver(won, winner); }
   startFF() {
     if (this.ff !== 1 || !['scramble', 'music'].includes(this.state)) return;
-    this.ff = FF_SCALE; $('ffBadge').classList.remove('hidden'); $('bFF').classList.add('hidden');
+    // once you're in (or out), the rest of the scramble plays out in ~FF_REAL real seconds, however long is left
+    this.ff = this.state === 'scramble' ? Math.max(FF_SCALE, Math.min(FF_MAX, this.timer / FF_REAL)) : FF_SCALE;
+    $('ffBadge').textContent = `⏩ ${Math.round(this.ff)}×`; $('ffBadge').classList.remove('hidden'); $('bFF').classList.add('hidden');
     this.audio.sfx('fast_forward', { vol: .7 });
     if (this.state === 'scramble' && this._ffSaid++ % 3 === 0) this.audio.say('fast_forward', { interrupt: false, priority: 1 });
   }
@@ -1308,10 +1433,15 @@ class Game {
     const sp = !!(P && P.state === 'drive' && P.boostT > 0 && P.boostMul > 1.3);
     if (sp !== this._speedOn) { this._speedOn = sp; $('speedlines').classList.toggle('on', sp); }
   }
-  // "last space" cinematic once you're parked: frame the empty spaces and the rivals nearest to them
+  // "last space" cinematic once you're parked: frame the empty spaces and the rivals nearest to them.
+  // Holds on your own park for CINE_HOLD (the style stack), then cuts. During the resolve hold it stays on the fight.
   cineFocus() {
-    if (this.state !== 'scramble' || this.ffWait < .9) return null;
-    const P = this.player; if (P && P.state === 'drive' && !this.watching) return null;
+    if (this.state === 'resolve' && this._cfs?.on) return this._cfs;
+    if (this.state !== 'scramble') return null;
+    const P = this.player;
+    if (P && P.state === 'drive' && !this.watching) return null;
+    if (P && P.state !== 'out' && !this.watching) { if (!this._parkReal || (performance.now() - this._parkReal) / 1000 < CINE_HOLD) return null; }
+    else if (this.ffWait < .9) return null;
     // the most contested free space = the one with a driving car closest to it; frame it and the rivals near it
     // (sticky: we stay on one space until it's taken, so the camera doesn't ping-pong)
     let fb = this._cfBay && !this._cfBay.taken && this.bays.includes(this._cfBay) ? this._cfBay : null, fd = 1e9;
@@ -1332,6 +1462,15 @@ class Game {
     const f = this._cf ||= {}; f.x = (x0 + x1) / 2; f.y = (y0 + y1) / 2; f.r = Math.max(x1 - x0, (y1 - y0) * (this.aspect || 1)) / 2;
     return f;
   }
+  // camera height so that every point (dx, dy) relative to the look-at target is on screen with a margin
+  fitH(pts, k) {
+    const s2 = 1 + k * k, s = Math.sqrt(s2), tv = Math.tan(this.camera.fov * Math.PI / 360), th = tv * (this.aspect || 1);
+    let H = 0;
+    for (const [dx, dy] of pts) {
+      H = Math.max(H, (s * Math.abs(dx) / (.74 * th) - k * dy) / s2, (Math.abs(dy) / ((dy > 0 ? .55 : .5) * tv) - k * dy) / s2);
+    }
+    return H;
+  }
 
   // ------------------------------------------------------------------ camera & render
   updateCamera(dt, t) {
@@ -1346,38 +1485,59 @@ class Game {
       this.camera.position.copy(this.camPos); this.camLook ||= target.clone(); this.camLook.lerp(target, Math.min(1, dt * 3)); this.camera.lookAt(this.camLook);
       return;
     }
-    let focus = this.player && this.player.state !== 'out' ? this.player : null;
+    const P = this.player, st = this.state, k = portrait ? .45 : .62;
+    let focus = P && P.state !== 'out' ? P : null;
+    if (!focus && P && !this.watching && (st === 'resolve' || st === 'over')) focus = P; // stay with your car as it's sent to the Park & Ride
     if (!focus || this.watching) {
       if (!this.watchCar || this.watchCar.state === 'out') this.watchCar = this.alive().find(c => !c.isPlayer) || this.cars[0];
       focus = focus && !this.watching ? focus : this.watchCar;
     }
-    const cine = this.cineFocus(); let rate = 4;
-    if (cine) { // parked: cut to the fight for the last spaces (focus smoothed, camera follows it tightly)
+    const cine = this.cineFocus(); let rate = 4, hRate = 1.5;
+    if (cine) { // parked: CUT to the fight for the last spaces (focus smoothed, but a big jump is a cut, never a long pan)
       const s = this._cfs ||= { x: cine.x, y: cine.y, r: cine.r, on: false };
-      if (!s.on) { s.x = cine.x; s.y = cine.y; s.r = cine.r; s.on = true; }
-      const k = Math.min(1, dt * 5); s.x += (cine.x - s.x) * k; s.y += (cine.y - s.y) * k; s.r += (cine.r - s.r) * k;
-      tx = s.x; ty = s.y; H = Math.max(30, Math.min(80, s.r * 1.1 + 20)) * (portrait ? 1.3 : 1); rate = 6;
+      if (cine !== s) {
+        if (!s.on || Math.hypot(cine.x - s.x, cine.y - s.y) > 30) { s.x = cine.x; s.y = cine.y; s.r = cine.r; s.on = true; }
+        const kk = Math.min(1, dt * 5); s.x += (cine.x - s.x) * kk; s.y += (cine.y - s.y) * kk; s.r += (cine.r - s.r) * kk;
+      }
+      tx = s.x; ty = s.y; H = Math.max(30, Math.min(80, s.r * 1.1 + 20)) * (portrait ? 1.3 : 1); rate = 6; hRate = 3;
     } else {
-      if (this._cfs) this._cfs.on = false;
+      if (this._cfs && st !== 'resolve') this._cfs.on = false;
       const lead = .55;
       tx = focus.x + focus.vx * lead; ty = focus.y + focus.vy * lead;
-      H = (this.state === 'scramble' ? 40 : 34) * (portrait ? 1.3 : 1);
+      H = (st === 'scramble' ? 38 : 34) * (portrait ? 1.3 : 1);
+      // B15: in the scramble pull back so your nearest free space is on screen too, then ease back in once you're parked
+      if (st === 'scramble' && focus === P && P.state === 'drive' && !this.watching) {
+        let b = null, bd = 95;
+        for (const q of this.bays) if (!q.taken && !(q.reservedFor && q.reservedFor !== P)) { const d = Math.hypot(q.x - P.x, q.y - P.y); if (d < bd) { bd = d; b = q; } }
+        if (b) {
+          tx += (b.x - tx) * .4; ty += (b.y - ty) * .4;
+          H = Math.min(portrait ? 92 : 68, Math.max(H, this.fitH([[P.x - tx, P.y - ty], [b.x - tx, b.y - ty]], k)));
+          hRate = 2.6;
+        }
+      }
     }
-    this.camH ??= H; this.camH += (H - this.camH) * Math.min(1, dt * (cine ? 3 : 1.5));
-    const goal = V.a.set(tx, this.camH, -ty + this.camH * (portrait ? .45 : .62));
-    this.camPos.lerp(goal, Math.min(1, dt * rate));
+    this.camH ??= H;
+    let goal = V.a.set(tx, this.camH, -ty + this.camH * k);
+    if (Math.hypot(goal.x - this.camPos.x, goal.z - this.camPos.z) > 35 + Math.abs(H - this.camH) * k) { // a cut, not a sweep across the rooftops
+      this.camH = H; goal.set(tx, H, -ty + H * k); this.camPos.copy(goal);
+    } else {
+      this.camH += (H - this.camH) * Math.min(1, dt * hRate);
+      goal.set(tx, this.camH, -ty + this.camH * k);
+      this.camPos.lerp(goal, Math.min(1, dt * rate));
+    }
     // FOV kick while boosting
-    const P = this.player, fovT = 42 + (P && P.state === 'drive' && P.boostT > 0 ? (P.boostMul > 1.5 ? 11 : 6) : 0);
+    const fovT = 42 + (P && P.state === 'drive' && P.boostT > 0 ? (P.boostMul > 1.5 ? 11 : 6) : 0);
     if (Math.abs(this.camera.fov - fovT) > .05) { this.camera.fov += (fovT - this.camera.fov) * Math.min(1, dt * (fovT > this.camera.fov ? 9 : 3)); this.camera.updateProjectionMatrix(); }
     this.camera.position.copy(this.camPos);
     if (this.shake > 0) { this.camera.position.x += (Math.random() - .5) * this.shake; this.camera.position.z += (Math.random() - .5) * this.shake; this.shake = Math.max(0, this.shake - dt * 2.5); }
-    this.camera.lookAt(this.camPos.x, 0, this.camPos.z - this.camH * (portrait ? .45 : .62));
+    this.camera.lookAt(this.camPos.x, 0, this.camPos.z - this.camH * k);
   }
   syncVisuals(dt, t) {
     for (const c of this.cars) {
       if (c.state !== 'out') c.sync(dt);
       if (c.jump > 0) { c.jump -= dt; c.tilt.position.y = Math.max(0, Math.sin((.4 - c.jump) * 8)) * .35; } else c.tilt.position.y = 0;
       c.label.position.set(c.x, (c.root.position.y || 0) + c.model.H + 2.2, -c.y);
+      c.tilt.visible = !(c.ghostT > 0) || Math.floor(t * 18) % 2 === 0; // ghosting: flicker
       c.label.visible = this.state !== 'attract' && c.root.visible && (c.isPlayer || !this._lblNear || this._lblNear.has(c)); // UI: names on the 2 nearest rivals only
     }
     // bays

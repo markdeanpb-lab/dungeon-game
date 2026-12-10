@@ -315,7 +315,7 @@ export class MetaUI {
       if (!live()) return;
       const row = document.createElement('div'); row.className = 'res-line'; row.innerHTML = `<span>${esc(l.label)}</span><b>+0</b>`; $('rLines').appendChild(row);
       const b = row.querySelector('b'), from = total; total += l.v;
-      await this.countUp(b, 0, l.v, 300, '+');
+      await this.countUp(b, 0, l.v, 300, l.v < 0 ? '' : '+');
       this.countUp($('rScore'), from, total, 260);
       await this.wait(110, run);
     }

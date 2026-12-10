@@ -16,12 +16,13 @@ const levelUpCoins = (lv) => 40 + lv * 10;   // paid when you reach `lv`
 export const DAILY = [50, 75, 100, 150, 200, 250, 500]; // by streak day 1..7 (day 7+ repeats the top)
 
 // ------------------------------------------------------------------ missions
+// v4: tiers sized for 6-car, ~3-minute games (5 rounds).
 // kind: 'count' adds up over all games; 'game' must be done within one game (resets each game);
 // 'max' keeps the best single value. `tiers` = goals for rank tiers 0..3; rewards scale with tier.
 const style = (d, re) => (d?.styles || []).some(s => re.test(String(s)));
 const POOL = [
   { id: 'steal', ev: 'steal', kind: 'count', tiers: [1, 2, 4, 6], txt: n => `Steal ${n} space${n > 1 ? 's' : ''} from a rival`, icon: '🦹' },
-  { id: 'coins_game', ev: 'coin', kind: 'game', amt: d => d?.n ?? 1, tiers: [25, 50, 90, 150], txt: n => `Collect ${n} coins in one game`, icon: '🪙' },
+  { id: 'coins_game', ev: 'coin', kind: 'game', amt: d => d?.n ?? 1, tiers: [20, 30, 45, 60], txt: n => `Collect ${n} coins in one game`, icon: '🪙' },
   { id: 'coins_total', ev: 'coin', kind: 'count', amt: d => d?.n ?? 1, tiers: [60, 150, 300, 600], txt: n => `Collect ${n} coins`, icon: '💰' },
   { id: 'clamp', ev: 'item_hit', kind: 'count', when: d => /clamp/i.test(d?.item), tiers: [1, 2, 3, 5], txt: n => `Clamp ${n} rival${n > 1 ? 's' : ''}`, icon: '🔒' },
   { id: 'alarm_hit', ev: 'item_hit', kind: 'count', when: d => /alarm/i.test(d?.item), tiers: [1, 3, 5, 8], txt: n => `Blast ${n} rival${n > 1 ? 's' : ''} with a Car Alarm`, icon: '📢' },
@@ -30,7 +31,7 @@ const POOL = [
   { id: 'pickups', ev: 'pickup', kind: 'count', tiers: [2, 4, 8, 12], txt: n => `Grab ${n} Parking Permit boxes`, icon: '🎁' },
   { id: 'espresso', ev: 'pickup', kind: 'count', when: d => /espresso|turbo/i.test(d?.item), tiers: [1, 2, 3, 5], txt: n => `Find ${n} Double Espresso${n > 1 ? 's' : ''}`, icon: '☕' },
   { id: 'win', ev: 'game_end', kind: 'count', when: d => d?.won, tiers: [1, 1, 2, 3], txt: n => n > 1 ? `Win ${n} games` : 'Win a game', icon: '🏆' },
-  { id: 'survive', ev: 'round_survived', kind: 'max', val: d => d?.round ?? 0, tiers: [2, 4, 5, 7], txt: n => `Survive to round ${n + 1}`, icon: '🛡️' },
+  { id: 'survive', ev: 'round_survived', kind: 'max', val: d => d?.round ?? 0, tiers: [2, 3, 4, 4], txt: n => n >= 4 ? 'Make it to the final' : `Survive to round ${n + 1}`, icon: '🛡️' }, // 6 cars = 5 rounds
   { id: 'rounds', ev: 'round_survived', kind: 'count', tiers: [4, 8, 15, 25], txt: n => `Survive ${n} rounds`, icon: '⏱️' },
   { id: 'top3', ev: 'game_end', kind: 'count', when: d => d?.place && d.place <= 3, tiers: [1, 2, 3, 4], txt: n => n > 1 ? `Finish top 3 in ${n} games` : 'Finish in the top 3', icon: '🥉' },
   { id: 'handbrake', ev: 'park', kind: 'count', when: d => style(d, /hand ?brake/i), tiers: [1, 2, 3, 5], txt: n => `Do ${n} handbrake park${n > 1 ? 's' : ''}`, icon: '🌀' },
@@ -39,12 +40,12 @@ const POOL = [
   { id: 'last_space', ev: 'park', kind: 'count', when: d => style(d, /last/i), tiers: [1, 1, 2, 3], txt: n => n > 1 ? `Grab the LAST SPACE ${n} times` : 'Grab the LAST SPACE', icon: '🅿️' },
   { id: 'combo_park', ev: 'park', kind: 'count', when: d => (d?.styles?.length || 0) >= 2, tiers: [1, 2, 3, 5], txt: n => n > 1 ? `Land ${n} double-style parks` : 'Land a double-style park', icon: '✨' },
   { id: 'parks', ev: 'park', kind: 'count', tiers: [3, 6, 12, 20], txt: n => `Park ${n} times`, icon: '🚗' },
-  { id: 'style_pts', ev: 'park', kind: 'game', amt: d => d?.points ?? 0, tiers: [300, 600, 1200, 2000], txt: n => `Score ${n.toLocaleString('en-GB')} park points in a game`, icon: '💯' },
+  { id: 'style_pts', ev: 'park', kind: 'game', amt: d => d?.points ?? 0, tiers: [300, 600, 1000, 1500], txt: n => `Score ${n.toLocaleString('en-GB')} park points in a game`, icon: '💯' },
   { id: 'alarms', ev: 'alarm', kind: 'count', tiers: [2, 4, 6, 10], txt: n => `Set off ${n} car alarms`, icon: '🚨' },
-  { id: 'bumps', ev: 'bump', kind: 'game', tiers: [5, 10, 15, 25], txt: n => `Bump rivals ${n} times in one game`, icon: '💥' },
+  { id: 'bumps', ev: 'bump', kind: 'game', tiers: [3, 6, 10, 15], txt: n => `Bump rivals ${n} times in one game`, icon: '💥' },
   { id: 'drift', ev: 'drift', kind: 'count', amt: d => d?.secs ?? 0, tiers: [6, 15, 30, 50], txt: n => `Drift for ${n} seconds`, icon: '🔥' },
   { id: 'drift_long', ev: 'drift', kind: 'max', val: d => d?.secs ?? 0, tiers: [1.5, 2, 2.5, 3.5], txt: n => `Hold a ${n}-second drift`, icon: '🏎️' },
-  { id: 'score', ev: 'game_end', kind: 'max', val: d => d?.score ?? 0, tiers: [800, 1500, 3000, 5000], txt: n => `Score ${n.toLocaleString('en-GB')} in one game`, icon: '⭐' },
+  { id: 'score', ev: 'game_end', kind: 'max', val: d => d?.score ?? 0, tiers: [800, 1500, 2500, 3500], txt: n => `Score ${n.toLocaleString('en-GB')} in one game`, icon: '⭐' },
   { id: 'games', ev: 'game_end', kind: 'count', tiers: [2, 3, 4, 5], txt: n => `Play ${n} games`, icon: '🎮' },
   { id: 'win_car', ev: 'game_end', kind: 'count', car: true, when: (d, m) => d?.won && d.carId === m.car, tiers: [1, 1, 1, 2], txt: (n, m, name) => `Win with ${name || 'your new motor'}`, icon: '🚚' },
 ];
@@ -151,7 +152,7 @@ class Progress {
   // ---------------------------------------------------------------- daily bonus
   daily() {
     const t = today(), d = this.s.daily, gap = d.last ? dayDiff(d.last, t) : null;
-    const can = d.last !== t;
+    const can = d.last !== t && this.s.games > 0; // never on the very first launch: first offered after your first results screen
     const streak = can ? (gap === 1 ? d.streak + 1 : 1) : d.streak; // the streak you'd be on if you claimed now
     return { can, streak, day: Math.min(DAILY.length, streak), amount: DAILY[Math.min(DAILY.length, streak) - 1], table: DAILY };
   }
@@ -280,16 +281,29 @@ class Progress {
     const score = Math.max(0, Math.round(hasScore ? d.score : t.parkPts + coinsPicked * 10 + rounds * 150 + (won ? 500 : 0)));
     const place = num(d.place, num(d.stats?.place, won ? 1 : 0)) || null;
     // the score breakdown shown on the results screen (lines sum to `score`)
-    const lines = [];
-    if (t.parkPts) lines.push({ k: 'parks', label: `Style parks ×${t.parks}`, v: t.parkPts });
-    if (coinsPicked) lines.push({ k: 'coins', label: `Coins ×${coinsPicked}`, v: coinsPicked * 10 });
-    const knownPts = lines.reduce((a, l) => a + l.v, 0);
-    if (!hasScore) { if (rounds) lines.push({ k: 'rounds', label: `Rounds survived ×${rounds}`, v: rounds * 150 }); if (won) lines.push({ k: 'win', label: 'Won the street', v: 500 }); }
-    else if (score - knownPts > 0) lines.push({ k: 'other', label: t.items ? `Items & stunts` : 'Driving & stunts', v: score - knownPts });
+    const lines = [], B = d.breakdown && typeof d.breakdown === 'object' ? d.breakdown : null;
+    if (hasScore && B) { // gameplay says where every point came from: parking first, coins are a sideshow
+      const n = (k) => Math.round(num(B[k]));
+      if (n('parks')) lines.push({ k: 'parks', label: `Parking ×${t.parks}`, v: n('parks') });
+      if (n('survive')) lines.push({ k: 'rounds', label: `Rounds survived ×${rounds}`, v: n('survive') });
+      if (n('win')) lines.push({ k: 'win', label: 'Won the street', v: n('win') });
+      if (n('coins')) lines.push({ k: 'coins', label: `Coin combos ×${coinsPicked}`, v: n('coins') });
+      const st = n('stunts') + n('fines'); // hits & drifts, less any fines
+      if (st > 0) lines.push({ k: 'stunts', label: n('fines') ? 'Hits & drifts, less fines' : 'Hits & drifts', v: st });
+      else if (st < 0) lines.push({ k: 'fines', label: 'Fines', v: st });
+      const sum = lines.reduce((a, l) => a + l.v, 0); // the score can't go below 0: keep the lines adding up
+      if (sum !== score) { const big = lines.reduce((m, l) => (!m || l.v > m.v ? l : m), null); if (big && big.v + score - sum >= 0) big.v += score - sum; else lines.push({ k: 'other', label: 'Other', v: score - sum }); }
+    } else {
+      if (t.parkPts) lines.push({ k: 'parks', label: `Style parks ×${t.parks}`, v: t.parkPts });
+      if (coinsPicked) lines.push({ k: 'coins', label: `Coins ×${coinsPicked}`, v: coinsPicked * 10 });
+      const knownPts = lines.reduce((a, l) => a + l.v, 0);
+      if (!hasScore) { if (rounds) lines.push({ k: 'rounds', label: `Rounds survived ×${rounds}`, v: rounds * 150 }); if (won) lines.push({ k: 'win', label: 'Won the street', v: 500 }); }
+      else if (score - knownPts > 0) lines.push({ k: 'other', label: t.items ? `Items & stunts` : 'Driving & stunts', v: score - knownPts });
+    }
     // coins banked
     const bank = [];
     if (coinsPicked) bank.push({ label: 'Coins collected', v: coinsPicked });
-    if (rounds) bank.push({ label: `Rounds survived ×${rounds}`, v: rounds * 20 });
+    if (rounds) bank.push({ label: `Rounds survived ×${rounds}`, v: rounds * 30 }); // shorter games (6 cars): a bit more per round
     if (won) bank.push({ label: 'Winner bonus', v: 200 });
     const banked = bank.reduce((a, b) => a + b.v, 0);
     s.coins += banked; s.earned += banked;
